@@ -11,7 +11,7 @@
  Target Server Version : 80018 (8.0.18)
  File Encoding         : 65001
 
- Date: 12/11/2026 21:32:14
+ Date: 29/11/2026 00:48:49
 */
 
 SET NAMES utf8mb4;
@@ -237,6 +237,7 @@ INSERT INTO `sys_gateway_route` VALUES (1992239401883295746, 'rest-cloudwaer-im-
 INSERT INTO `sys_gateway_route` VALUES (2011458231829864450, 'cloudwaer-flowable-serve', 'lb://cloudwaer-flowable-serve', '[{\"name\":\"Path\",\"args\":{\"pattern\":\"/flowable/**\"}}]', NULL, 0, 'cloudwaer-flowable-serve 的基础网关转发（与 admin/codegen 一致，保留 /flowable 前缀，勿加 StripPrefix）', '2026-01-14 23:19:48', NULL, '2026-11-12 19:55:27', NULL, 2);
 INSERT INTO `sys_gateway_route` VALUES (2115773090837475330, 'cloudwaer-wiki-serve', 'lb://cloudwaer-wiki-serve', '[{\"name\":\"Path\",\"args\":{\"pattern\":\"/wiki/**\"}}]', NULL, 0, 'cloudwaer-wiki-serve的基础网关转发', '2026-10-29 19:49:49', NULL, '2026-10-29 19:49:49', NULL, 1);
 INSERT INTO `sys_gateway_route` VALUES (2117316762494214145, 'cloudwaer-workflow-serve', 'lb://cloudwaer-workflow-serve', '[{\"name\":\"Path\",\"args\":{\"pattern\":\"/workflow/**\"}}]', NULL, 0, 'cloudwaer-admin-serve 的基础网关转发', '2026-11-03 02:03:49', NULL, '2026-11-03 02:03:49', NULL, 1);
+INSERT INTO `sys_gateway_route` VALUES (2200000000000000010, 'cloudwaer-search-serve', 'lb://cloudwaer-search-serve', '[{\"name\":\"Path\",\"args\":{\"pattern\":\"/search/**\"}}]', NULL, 0, '全局检索服务（保留 /search 前缀，勿加 StripPrefix）', '2026-11-28 22:48:43', NULL, '2026-11-28 22:48:43', NULL, 1);
 
 -- ----------------------------
 -- Table structure for sys_message
@@ -590,6 +591,10 @@ INSERT INTO `sys_permission` VALUES (2115000000000000006, 'admin:oauth:list', '�
 INSERT INTO `sys_permission` VALUES (2115000000000000007, 'admin:oauth:save', '保存第三方登录', 3, '', 2115000000000000001, 6, '', '新增/更新第三方登录供应商', '2026-10-29 20:46:00', 'system', '2026-10-29 20:46:00', 'system', 1);
 INSERT INTO `sys_permission` VALUES (2115000000000000008, 'admin:oauth:delete', '删除第三方登录', 3, '', 2115000000000000001, 7, '', '删除第三方登录供应商', '2026-10-29 20:46:00', 'system', '2026-10-29 20:46:00', 'system', 1);
 INSERT INTO `sys_permission` VALUES (2115000000000000201, 'message:center', '消息中心', 2, '/message/messagecenter', NULL, 1, 'Bell', '站内信收件箱（用户自助）', '2026-10-30 00:10:00', 'system', '2026-10-30 00:10:00', 'system', 1);
+INSERT INTO `sys_permission` VALUES (2200000000000000001, 'search:source', '检索配置', 2, '/search/SourceConfig', 1001, 11, 'Search', '全局检索源与字段开关配置页', '2026-11-28 22:48:43', 'system', '2026-11-28 22:48:43', 'system', 1);
+INSERT INTO `sys_permission` VALUES (2200000000000000002, 'search:source:view', '查看检索配置', 3, '', 2200000000000000001, 1, 'Search', '查询 search_source / search_field', '2026-11-28 22:48:43', 'system', '2026-11-28 22:48:43', 'system', 1);
+INSERT INTO `sys_permission` VALUES (2200000000000000003, 'search:source:save', '保存检索配置', 3, '', 2200000000000000001, 2, 'EditPen', '保存源启用状态与字段开关', '2026-11-28 22:48:43', 'system', '2026-11-28 22:48:43', 'system', 1);
+INSERT INTO `sys_permission` VALUES (2200000000000000004, 'search:source:sync', '刷新检索缓存', 3, '', 2200000000000000001, 3, 'Refresh', '配置变更后失效 Redis 检索缓存', '2026-11-28 22:48:43', 'system', '2026-11-28 22:48:43', 'system', 1);
 
 -- ----------------------------
 -- Table structure for sys_role
@@ -879,6 +884,10 @@ INSERT INTO `sys_role_permission` VALUES (2117631393725100037, 2, 21150000000000
 INSERT INTO `sys_role_permission` VALUES (2117631393725100038, 2, 2115000000000000006, '2026-11-03 22:54:03', NULL, '2026-11-03 22:54:03', NULL, 1);
 INSERT INTO `sys_role_permission` VALUES (2117631393725100039, 2, 2115000000000000007, '2026-11-03 22:54:03', NULL, '2026-11-03 22:54:03', NULL, 1);
 INSERT INTO `sys_role_permission` VALUES (2117631393725100040, 2, 2115000000000000008, '2026-11-03 22:54:03', NULL, '2026-11-03 22:54:03', NULL, 1);
+INSERT INTO `sys_role_permission` VALUES (2200000000000000201, 1, 2200000000000000001, '2026-11-28 22:48:43', NULL, '2026-11-28 22:48:43', NULL, 1);
+INSERT INTO `sys_role_permission` VALUES (2200000000000000202, 1, 2200000000000000002, '2026-11-28 22:48:43', NULL, '2026-11-28 22:48:43', NULL, 1);
+INSERT INTO `sys_role_permission` VALUES (2200000000000000203, 1, 2200000000000000003, '2026-11-28 22:48:43', NULL, '2026-11-28 22:48:43', NULL, 1);
+INSERT INTO `sys_role_permission` VALUES (2200000000000000204, 1, 2200000000000000004, '2026-11-28 22:48:43', NULL, '2026-11-28 22:48:43', NULL, 1);
 
 -- ----------------------------
 -- Table structure for sys_setting

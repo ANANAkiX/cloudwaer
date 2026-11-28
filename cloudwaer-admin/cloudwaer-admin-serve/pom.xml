@@ -36,6 +36,11 @@
             <groupId>com.cloudwaer</groupId>
             <artifactId>cloudwaer-admin-api</artifactId>
         </dependency>
+        <!-- 全局检索契约（实现 ModuleSearchProvider） -->
+        <dependency>
+            <groupId>com.cloudwaer</groupId>
+            <artifactId>cloudwaer-search-api</artifactId>
+        </dependency>
         <!-- 公共模块 -->
         <dependency>
             <groupId>com.cloudwaer</groupId>

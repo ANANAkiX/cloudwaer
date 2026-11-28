@@ -25,6 +25,7 @@
         <module>cloudwaer-wiki</module>
         <module>cloudwaer-res</module>
         <module>cloudwaer-workflow</module>
+        <module>cloudwaer-search</module>
     </modules>
 
     <dependencyManagement>

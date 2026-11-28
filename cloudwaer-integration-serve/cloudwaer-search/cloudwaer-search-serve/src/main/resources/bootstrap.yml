@@ -1,0 +1,24 @@
+server:
+  port: 5008
+
+spring:
+  application:
+    name: cloudwaer-search-serve
+  profiles:
+    active: dev
+  cloud:
+    nacos:
+      discovery:
+        server-addr: localhost:8848
+        namespace: ""
+      config:
+        server-addr: localhost:8848
+        namespace: ""
+        file-extension: yml
+        shared-configs:
+          - data-id: application-common.yml
+            group: DEFAULT_GROUP
+            refresh: true
+          - data-id: application-cloudwaer-search-serve-dev.yml
+            group: DEFAULT_GROUP
+            refresh: true
