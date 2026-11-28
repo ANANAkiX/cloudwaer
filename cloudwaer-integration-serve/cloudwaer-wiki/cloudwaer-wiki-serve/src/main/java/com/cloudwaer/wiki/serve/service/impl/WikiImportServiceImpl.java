@@ -31,7 +31,8 @@ import org.springframework.web.multipart.MultipartFile;
  * 知识库导入：zip / 文件夹多文件 → 文档树。
  *
  * <p>
- * 路径中的目录段会同步建成「目录文档」（空正文）；文件仅收 md/markdown/txt。zip 内 2MB 以上单文件跳过。
+ * 路径中的目录段会同步建成「目录文档」（空正文）；文件收 md/markdown/txt/svg。zip 内 2MB 以上单文件跳过。 SVG
+ * 以正文原样入库，预览端识别为矢量图。
  * </p>
  */
 @Slf4j
@@ -39,7 +40,7 @@ import org.springframework.web.multipart.MultipartFile;
 @RequiredArgsConstructor
 public class WikiImportServiceImpl implements WikiImportService {
 
-	private static final Set<String> ALLOWED_EXT = Set.of("md", "markdown", "txt");
+	private static final Set<String> ALLOWED_EXT = Set.of("md", "markdown", "txt", "svg");
 
 	private static final long MAX_ENTRY_BYTES = 2L * 1024 * 1024;
 
@@ -70,7 +71,7 @@ public class WikiImportServiceImpl implements WikiImportService {
 				result.setDocCount(result.getDocCount() + 1);
 			}
 			else {
-				throw new BusinessException("仅支持 zip 或 md/markdown/txt 文件");
+				throw new BusinessException("仅支持 zip 或 md/markdown/txt/svg 文件");
 			}
 		}
 		catch (IOException ex) {
@@ -78,7 +79,7 @@ public class WikiImportServiceImpl implements WikiImportService {
 			throw new BusinessException("读取导入文件失败");
 		}
 		if (result.getDocCount() == 0 && result.getDirCount() == 0) {
-			throw new BusinessException("包内没有可导入的 md/markdown/txt 文档");
+			throw new BusinessException("包内没有可导入的 md/markdown/txt/svg 文档");
 		}
 		return result;
 	}
@@ -109,7 +110,7 @@ public class WikiImportServiceImpl implements WikiImportService {
 			}
 			String base = baseName(rel);
 			if (!isAllowed(base)) {
-				result.addSkipped(rel, "仅支持 md/markdown/txt");
+				result.addSkipped(rel, "仅支持 md/markdown/txt/svg");
 				continue;
 			}
 			try {
@@ -153,7 +154,7 @@ public class WikiImportServiceImpl implements WikiImportService {
 				}
 				String base = baseName(rel);
 				if (!isAllowed(base)) {
-					result.addSkipped(rel, "仅支持 md/markdown/txt");
+					result.addSkipped(rel, "仅支持 md/markdown/txt/svg");
 					continue;
 				}
 				if (!seen.add(rel)) {
@@ -220,7 +221,11 @@ public class WikiImportServiceImpl implements WikiImportService {
 		doc.setParentId(parentId == null ? 0L : parentId);
 		doc.setTitle(title);
 		doc.setContent(content == null ? "" : content);
-		if (StringUtils.hasText(content)) {
+		String body = content == null ? "" : content.trim();
+		if (body.startsWith("<svg")) {
+			doc.setSummary("SVG 图示");
+		}
+		else if (StringUtils.hasText(content)) {
 			String plain = content.replaceAll("\\s+", " ").trim();
 			doc.setSummary(plain.length() > 200 ? plain.substring(0, 200) : plain);
 		}
