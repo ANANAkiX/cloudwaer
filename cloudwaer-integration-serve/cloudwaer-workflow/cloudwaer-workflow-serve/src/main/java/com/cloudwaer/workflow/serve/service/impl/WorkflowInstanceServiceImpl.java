@@ -268,9 +268,11 @@ public class WorkflowInstanceServiceImpl implements WorkflowInstanceService {
 
 	@Override
 	public java.util.List<WorkflowHistoryDTO> getHistory(String instanceId) {
+		// 同秒内按 id 兜底，保证「发起」永远在最前、时间线稳定
 		java.util.List<WfHistory> records = historyMapper
 			.selectList(new LambdaQueryWrapper<WfHistory>().eq(WfHistory::getInstanceId, instanceId)
-				.orderByAsc(WfHistory::getCreateTime));
+				.orderByAsc(WfHistory::getCreateTime)
+				.orderByAsc(WfHistory::getId));
 		return records.stream().map(h -> {
 			WorkflowHistoryDTO dto = new WorkflowHistoryDTO();
 			dto.setId(h.getId());
