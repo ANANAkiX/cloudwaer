@@ -83,12 +83,8 @@ public class SearchSourceServiceImpl implements SearchSourceService {
 			searchSourceMapper.updateById(entity);
 		}
 
-		// 字段全量替换（逻辑删旧 + 插新）
-		List<SearchField> oldFields = searchFieldMapper
-			.selectList(new LambdaQueryWrapper<SearchField>().eq(SearchField::getSourceKey, src.getSourceKey()));
-		if (!oldFields.isEmpty()) {
-			searchFieldMapper.deleteBatchIds(oldFields.stream().map(SearchField::getId).collect(Collectors.toList()));
-		}
+		// 字段全量替换：必须物理删除（唯一键 uk_source_field 不区分软删，逻辑删后再插会撞键）
+		searchFieldMapper.physicalDeleteBySourceKey(src.getSourceKey());
 		if (dto.getFields() != null) {
 			int sort = 0;
 			for (SearchFieldDTO f : dto.getFields()) {
