@@ -31,27 +31,34 @@ public class CcNodeExecutor implements NodeExecutor {
 
 	@Override
 	public NodeResult execute(DslNode node, ExecutionContext context) {
-		// 创建抄送记录
-		WfCcRecord record = new WfCcRecord();
-		record.setInstanceId(context.getInstanceId());
-		record.setDefKey(context.getDefKey());
-		record.setNodeId(node.getNodeId());
-		record.setCcType(node.getAssigneeType() != null ? node.getAssigneeType() : "user");
-		record.setCcTarget(node.getAssigneeVal());
-		record.setCcBy(context.getOperator());
-		record.setReadStatus(0);
-		ccRecordMapper.insert(record);
-
-		log.info("抄送已创建: instanceId={}, target={}", context.getInstanceId(), node.getAssigneeVal());
-
-		// 同步一条站内信给被抄送人（消息中心可见，附流程跳转）
-		if (appEventPublisher != null && node.getAssigneeVal() != null && !node.getAssigneeVal().isBlank()) {
-			appEventPublisher.publishEvent(new NotifyActionExecutor.NotifyEvent(this, "inner", node.getAssigneeVal(),
-					"有人抄送给您", context.getOperator() + " 在流程中抄送给您，请查阅。", context.getInstanceId()));
+		// 抄送失败不阻断主流程
+		try {
+			WfCcRecord record = new WfCcRecord();
+			record.setInstanceId(context.getInstanceId());
+			record.setDefKey(context.getDefKey());
+			record.setNodeId(node.getNodeId());
+			record.setCcType(node.getAssigneeType() != null ? node.getAssigneeType() : "user");
+			record.setCcTarget(node.getAssigneeVal());
+			record.setCcBy(context.getOperator());
+			record.setReadStatus(0);
+			ccRecordMapper.insert(record);
+			log.info("抄送已创建: instanceId={}, target={}", context.getInstanceId(), node.getAssigneeVal());
+		}
+		catch (Exception e) {
+			log.error("抄送记录写入失败，不阻断流程: instanceId={}, err={}", context.getInstanceId(), e.getMessage(), e);
 		}
 
-		// 抄送不阻断流程，自动流转
-		// 出线由 ProcessEngine 统一解析
+		try {
+			if (appEventPublisher != null && node.getAssigneeVal() != null && !node.getAssigneeVal().isBlank()) {
+				appEventPublisher
+					.publishEvent(new NotifyActionExecutor.NotifyEvent(this, "inner", node.getAssigneeVal(), "有人抄送给您",
+							context.getOperator() + " 在流程中抄送给您，请查阅。", context.getInstanceId()));
+			}
+		}
+		catch (Exception e) {
+			log.error("抄送通知失败，不阻断流程: instanceId={}, err={}", context.getInstanceId(), e.getMessage(), e);
+		}
+
 		return NodeResult.auto(null);
 	}
 

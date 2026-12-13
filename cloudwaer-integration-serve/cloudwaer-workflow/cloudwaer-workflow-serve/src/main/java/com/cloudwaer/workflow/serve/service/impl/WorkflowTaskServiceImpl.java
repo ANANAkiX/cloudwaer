@@ -115,6 +115,7 @@ public class WorkflowTaskServiceImpl implements WorkflowTaskService {
 			dto.setStatusDesc(s != null ? s.getDesc() : "未知");
 			return dto;
 		}).toList();
+		fillInstanceMeta(records);
 		return new PageResult<>(records, (long) records.size(), 1L, (long) Math.max(records.size(), 1));
 	}
 
@@ -126,10 +127,16 @@ public class WorkflowTaskServiceImpl implements WorkflowTaskService {
 		if (task.getTaskStatus() != null && task.getTaskStatus() != TaskStatus.PENDING.getCode()) {
 			throw new BusinessException("任务不在待处理状态");
 		}
-		task.setAssignee(username);
-		task.setTaskStatus(TaskStatus.CLAIMED.getCode());
-		task.setClaimTime(LocalDateTime.now());
-		taskMapper.updateById(task);
+		// 条件更新防并发抢占：仅仍为待处理时写入
+		boolean ok = taskMapper.update(null,
+				new LambdaUpdateWrapper<WfTask>().set(WfTask::getAssignee, username)
+					.set(WfTask::getTaskStatus, TaskStatus.CLAIMED.getCode())
+					.set(WfTask::getClaimTime, LocalDateTime.now())
+					.eq(WfTask::getTaskId, taskId)
+					.eq(WfTask::getTaskStatus, TaskStatus.PENDING.getCode())) > 0;
+		if (!ok) {
+			throw new BusinessException("任务已被认领");
+		}
 		processEngine.recordHistory(task.getInstanceId(), taskId, task.getNodeId(), task.getNodeName(), "user_task",
 				"claim", username, "认领任务", null);
 		return true;
@@ -140,6 +147,15 @@ public class WorkflowTaskServiceImpl implements WorkflowTaskService {
 	public boolean complete(TaskCompleteDTO dto) {
 		String username = SecurityContextUtil.getCurrentUsername();
 		WfTask task = getByTaskId(dto.getTaskId());
+
+		// 仅待办/已认领且归属当前用户（或候选含当前用户）的任务可操作
+		Integer st = task.getTaskStatus();
+		if (st == null || (st != TaskStatus.PENDING.getCode() && st != TaskStatus.CLAIMED.getCode())) {
+			throw new BusinessException("任务不在待处理状态");
+		}
+		if (!canOperateTask(task, username)) {
+			throw new BusinessException("无权处理该任务");
+		}
 
 		// 判断操作类型
 		String action = dto.getAction() != null ? dto.getAction() : TaskAction.APPROVE.getCode();
@@ -193,36 +209,8 @@ public class WorkflowTaskServiceImpl implements WorkflowTaskService {
 		}
 		taskMapper.updateById(task);
 
-		// 显式更新 formJson（确保不被 updateById 忽略）
+		// 同步更新 wf_instance_node_form 表
 		if (dto.getFormJson() != null && !dto.getFormJson().isBlank()) {
-			try {
-				com.fasterxml.jackson.databind.ObjectMapper om = new com.fasterxml.jackson.databind.ObjectMapper();
-				com.fasterxml.jackson.databind.node.ObjectNode merged = om.createObjectNode();
-				if (task.getFormJson() != null && !task.getFormJson().isBlank()) {
-					com.fasterxml.jackson.databind.JsonNode old = om.readTree(task.getFormJson());
-					if (old.isObject()) {
-						old.fields().forEachRemaining(e -> {
-							if (!e.getKey().equals("formData")) {
-								merged.set(e.getKey(), e.getValue());
-							}
-						});
-					}
-				}
-				com.fasterxml.jackson.databind.JsonNode formData = om.readTree(dto.getFormJson());
-				merged.set("formData", formData);
-				String mergedJson = om.writeValueAsString(merged);
-				taskMapper.update(null,
-						new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<WfTask>()
-							.set(WfTask::getFormJson, mergedJson)
-							.eq(WfTask::getTaskId, task.getTaskId()));
-			}
-			catch (Exception e) {
-				taskMapper.update(null,
-						new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<WfTask>()
-							.set(WfTask::getFormJson, dto.getFormJson())
-							.eq(WfTask::getTaskId, task.getTaskId()));
-			}
-			// 同步更新 wf_instance_node_form 表
 			instanceNodeFormService.updateFormData(task.getInstanceId(), task.getNodeId(), dto.getFormJson());
 		}
 		if (eventPublisher != null) {
@@ -363,6 +351,26 @@ public class WorkflowTaskServiceImpl implements WorkflowTaskService {
 	}
 
 	private boolean handleReturn(WfTask task, TaskCompleteDTO dto, String username) {
+		// 先解析退回目标，找不到则整单回滚，避免任务已退回却无新待办
+		String prevNodeId = null;
+		DslNode prevNode = null;
+		WfInstance instForReturn = instanceMapper
+			.selectOne(new LambdaQueryWrapper<WfInstance>().eq(WfInstance::getInstanceId, task.getInstanceId()));
+		if (instForReturn != null && instForReturn.getDefId() != null) {
+			WfDefinition def = defMapper.selectById(instForReturn.getDefId());
+			if (def != null && def.getDslJson() != null) {
+				DslDefinition dsl = dslParser.parse(def.getDslJson());
+				var incomings = dsl.incomingEdges(task.getNodeId());
+				if (!incomings.isEmpty()) {
+					prevNodeId = incomings.get(0).getSourceId();
+					prevNode = dsl.findNode(prevNodeId);
+				}
+			}
+		}
+		if (prevNode == null || !"user_task".equals(prevNode.getNodeType())) {
+			throw new BusinessException("无法退回：上一节点不是用户任务或流程定义缺失");
+		}
+
 		task.setTaskStatus(TaskStatus.RETURNED.getCode());
 		task.setComment(dto.getComment());
 		task.setCompleteTime(LocalDateTime.now());
@@ -370,42 +378,19 @@ public class WorkflowTaskServiceImpl implements WorkflowTaskService {
 		processEngine.recordHistory(task.getInstanceId(), task.getTaskId(), task.getNodeId(), task.getNodeName(),
 				"user_task", "return", username, "退回", null);
 
-		// 找到上一个节点，创建新任务
-		try {
-			var instance = instanceMapper
-				.selectOne(new LambdaQueryWrapper<WfInstance>().eq(WfInstance::getInstanceId, task.getInstanceId()));
-			if (instance != null && instance.getDefId() != null) {
-				var def = defMapper.selectById(instance.getDefId());
-				if (def != null && def.getDslJson() != null) {
-					var dsl = dslParser.parse(def.getDslJson());
-					// 找到入线的源节点
-					var incomings = dsl.incomingEdges(task.getNodeId());
-					if (!incomings.isEmpty()) {
-						String prevNodeId = incomings.get(0).getSourceId();
-						var prevNode = dsl.findNode(prevNodeId);
-						if (prevNode != null && "user_task".equals(prevNode.getNodeType())) {
-							// 创建退回任务
-							WfTask returnTask = new WfTask();
-							returnTask.setTaskId(java.util.UUID.randomUUID().toString().replace("-", ""));
-							returnTask.setInstanceId(task.getInstanceId());
-							returnTask.setDefId(task.getDefId());
-							returnTask.setDefKey(task.getDefKey());
-							returnTask.setNodeId(prevNodeId);
-							returnTask.setNodeName(prevNode.getNodeName());
-							returnTask.setTaskName(prevNode.getNodeName() + "（退回重审）");
-							returnTask.setTaskStatus(TaskStatus.PENDING.getCode());
-							returnTask.setAssignee(prevNode.getAssigneeVal());
-							returnTask.setCandidateUsers(prevNode.getAssigneeVal());
-							taskMapper.insert(returnTask);
-							log.info("退回任务已创建: taskId={}, nodeId={}", returnTask.getTaskId(), prevNodeId);
-						}
-					}
-				}
-			}
-		}
-		catch (Exception e) {
-			log.error("退回逻辑异常: {}", e.getMessage(), e);
-		}
+		WfTask returnTask = new WfTask();
+		returnTask.setTaskId(java.util.UUID.randomUUID().toString().replace("-", ""));
+		returnTask.setInstanceId(task.getInstanceId());
+		returnTask.setDefId(task.getDefId());
+		returnTask.setDefKey(task.getDefKey());
+		returnTask.setNodeId(prevNodeId);
+		returnTask.setNodeName(prevNode.getNodeName());
+		returnTask.setTaskName(prevNode.getNodeName() + "（退回重审）");
+		returnTask.setTaskStatus(TaskStatus.PENDING.getCode());
+		returnTask.setAssignee(prevNode.getAssigneeVal());
+		returnTask.setCandidateUsers(prevNode.getAssigneeVal());
+		taskMapper.insert(returnTask);
+		log.info("退回任务已创建: taskId={}, nodeId={}", returnTask.getTaskId(), prevNodeId);
 		return true;
 	}
 
@@ -587,11 +572,14 @@ public class WorkflowTaskServiceImpl implements WorkflowTaskService {
 		BeanUtils.copyProperties(task, dto);
 		TaskStatus s = TaskStatus.getByCode(task.getTaskStatus());
 		dto.setStatusDesc(s != null ? s.getDesc() : "未知");
-		// 获取发起人
+		// 获取发起人 / 流程名称
 		WfInstance instance = instanceMapper
 			.selectOne(new LambdaQueryWrapper<WfInstance>().eq(WfInstance::getInstanceId, task.getInstanceId()));
 		if (instance != null) {
 			dto.setStartUser(instance.getStartUser());
+			if (dto.getDefName() == null || dto.getDefName().isBlank()) {
+				dto.setDefName(instance.getDefName());
+			}
 		}
 		return dto;
 	}
@@ -611,6 +599,39 @@ public class WorkflowTaskServiceImpl implements WorkflowTaskService {
 		return task;
 	}
 
+	/** 当前用户是否可操作该任务：处理人 / 候选用户 / 候选角色组 */
+	private boolean canOperateTask(WfTask task, String username) {
+		if (username == null || username.isBlank()) {
+			return false;
+		}
+		if (username.equals(task.getAssignee())) {
+			return true;
+		}
+		if (task.getCandidateUsers() != null && !task.getCandidateUsers().isBlank()) {
+			for (String u : task.getCandidateUsers().split(",")) {
+				if (username.equals(u.trim())) {
+					return true;
+				}
+			}
+		}
+		if (task.getCandidateGroups() != null && !task.getCandidateGroups().isBlank()) {
+			List<Long> roleIds = SecurityContextUtil.getCurrentRoleIds();
+			if (roleIds != null) {
+				for (Long roleId : roleIds) {
+					if (roleId == null) {
+						continue;
+					}
+					for (String g : task.getCandidateGroups().split(",")) {
+						if (g.trim().equals(String.valueOf(roleId))) {
+							return true;
+						}
+					}
+				}
+			}
+		}
+		return false;
+	}
+
 	private PageResult<WorkflowTaskDTO> toPageResult(IPage<WfTask> result) {
 		List<WorkflowTaskDTO> records = result.getRecords().stream().map(t -> {
 			WorkflowTaskDTO dto = new WorkflowTaskDTO();
@@ -619,7 +640,40 @@ public class WorkflowTaskServiceImpl implements WorkflowTaskService {
 			dto.setStatusDesc(s != null ? s.getDesc() : "未知");
 			return dto;
 		}).toList();
+		fillInstanceMeta(records);
 		return new PageResult<>(records, result.getTotal(), result.getCurrent(), result.getSize());
+	}
+
+	/** 批量回填流程名称 / 发起人（列表列用） */
+	private void fillInstanceMeta(List<WorkflowTaskDTO> records) {
+		if (records == null || records.isEmpty()) {
+			return;
+		}
+		java.util.Set<String> instIds = records.stream()
+			.map(WorkflowTaskDTO::getInstanceId)
+			.filter(java.util.Objects::nonNull)
+			.collect(java.util.stream.Collectors.toSet());
+		if (instIds.isEmpty()) {
+			return;
+		}
+		java.util.List<WfInstance> instances = instanceMapper
+			.selectList(new LambdaQueryWrapper<WfInstance>().in(WfInstance::getInstanceId, instIds));
+		java.util.Map<String, WfInstance> byId = new java.util.HashMap<>();
+		for (WfInstance inst : instances) {
+			byId.put(inst.getInstanceId(), inst);
+		}
+		for (WorkflowTaskDTO dto : records) {
+			WfInstance inst = byId.get(dto.getInstanceId());
+			if (inst == null) {
+				continue;
+			}
+			if (dto.getDefName() == null || dto.getDefName().isBlank()) {
+				dto.setDefName(inst.getDefName());
+			}
+			if (dto.getStartUser() == null || dto.getStartUser().isBlank()) {
+				dto.setStartUser(inst.getStartUser());
+			}
+		}
 	}
 
 }

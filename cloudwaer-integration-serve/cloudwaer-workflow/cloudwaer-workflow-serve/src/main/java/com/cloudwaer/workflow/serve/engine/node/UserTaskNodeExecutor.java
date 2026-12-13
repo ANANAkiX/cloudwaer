@@ -112,8 +112,10 @@ public class UserTaskNodeExecutor implements NodeExecutor {
 
 		taskMapper.insert(task);
 		if (eventPublisher != null) {
+			// payload = 通知目标：处理人优先，否则候选用户（不是操作者）
+			String notifyTarget = assignee != null && !assignee.isBlank() ? assignee : candidateUsers;
 			eventPublisher.publish("task:create", context.getInstanceId(), taskId, node.getNodeId(), node.getNodeName(),
-					context.getOperator(), null);
+					context.getOperator(), notifyTarget);
 		}
 		return taskId;
 	}

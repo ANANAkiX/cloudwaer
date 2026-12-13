@@ -483,6 +483,12 @@ public class ProcessEngine {
 				log.warn("恢复执行失败: 实例不存在 instanceId={}", instanceId);
 				return;
 			}
+			// 仅运行中可恢复；已完成/驳回/终止/取消/挂起均不推进
+			Integer st = instance.getInstStatus();
+			if (st == null || st != 0) {
+				log.warn("恢复执行跳过: 实例非运行中 instanceId={}, status={}", instanceId, st);
+				return;
+			}
 
 			// 获取流程定义 DSL
 			WfDefinition def = null;

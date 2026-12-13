@@ -268,12 +268,13 @@ public class WorkflowInstanceServiceImpl implements WorkflowInstanceService {
 
 	@Override
 	public java.util.List<WorkflowHistoryDTO> getHistory(String instanceId) {
-		// 同秒内按 id 兜底，保证「发起」永远在最前、时间线稳定
+		// 1) 真实历史：时间升序，同秒按 id 兜底
 		java.util.List<WfHistory> records = historyMapper
 			.selectList(new LambdaQueryWrapper<WfHistory>().eq(WfHistory::getInstanceId, instanceId)
 				.orderByAsc(WfHistory::getCreateTime)
 				.orderByAsc(WfHistory::getId));
-		return records.stream().map(h -> {
+		// toList() 不可变，需 ArrayList 才能末尾 append 等待记录
+		java.util.List<WorkflowHistoryDTO> list = new java.util.ArrayList<>(records.stream().map(h -> {
 			WorkflowHistoryDTO dto = new WorkflowHistoryDTO();
 			dto.setId(h.getId());
 			dto.setInstanceId(h.getInstanceId());
@@ -288,7 +289,63 @@ public class WorkflowInstanceServiceImpl implements WorkflowInstanceService {
 			dto.setDurationMs(h.getDurationMs());
 			dto.setCreateTime(h.getCreateTime());
 			return dto;
-		}).toList();
+		}).toList());
+
+		// 2) 末尾追加唯一一条「等待xxx处理」：仅流程未结束时追加
+		// 结束 = 已完成(1) / 被驳回(3) / 已终止(4) / 已取消(5)；运行中(0)、挂起(2) 均等待
+		WfInstance inst = instanceMapper
+			.selectOne(new LambdaQueryWrapper<WfInstance>().eq(WfInstance::getInstanceId, instanceId));
+		if (inst == null || inst.getInstStatus() == null) {
+			return list;
+		}
+		int st = inst.getInstStatus();
+		boolean finished = st == 1 || st == 3 || st == 4 || st == 5;
+		if (finished) {
+			return list;
+		}
+
+		// 当前待办任务 → 等待处理人/候选人
+		java.util.List<WfTask> activeTasks = taskMapper
+			.selectList(new LambdaQueryWrapper<WfTask>().eq(WfTask::getInstanceId, instanceId)
+				.in(WfTask::getTaskStatus, 0, 1)
+				.orderByAsc(WfTask::getCreateTime));
+
+		WorkflowHistoryDTO wait = new WorkflowHistoryDTO();
+		wait.setInstanceId(instanceId);
+		// id 置为 null，前端按时间排序展示；不落库
+		wait.setId(null);
+		wait.setAction("wait");
+		if (!activeTasks.isEmpty()) {
+			WfTask t = activeTasks.get(0);
+			wait.setTaskId(t.getTaskId());
+			wait.setNodeId(t.getNodeId());
+			wait.setNodeName(t.getNodeName());
+			wait.setNodeType("user_task");
+			String who = t.getAssignee();
+			if (who == null || who.isBlank()) {
+				who = t.getCandidateUsers();
+			}
+			if (who == null || who.isBlank()) {
+				who = "相关处理人";
+			}
+			// 多人候选取第一个展示名
+			if (who.contains(",")) {
+				who = who.split(",")[0].trim();
+			}
+			wait.setOperator(null);
+			wait.setDetail("等待 " + who + " 处理");
+		}
+		else {
+			// 无任务但仍在运行：定时器/触发器/条件等待
+			String nodeId = inst.getCurrentNodes();
+			wait.setNodeId(nodeId);
+			wait.setNodeName(nodeId);
+			wait.setDetail("等待节点处理");
+		}
+		// 时间戳放在最后一条历史之后（同秒也可，前端会按 id/时间排到末尾）
+		wait.setCreateTime(records.isEmpty() ? LocalDateTime.now() : records.get(records.size() - 1).getCreateTime());
+		list.add(wait);
+		return list;
 	}
 
 }
