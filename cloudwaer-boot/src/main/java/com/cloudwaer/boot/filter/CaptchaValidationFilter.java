@@ -2,6 +2,7 @@ package com.cloudwaer.boot.filter;
 
 import com.cloudwaer.boot.config.CaptchaProperties;
 import com.cloudwaer.common.core.result.Result;
+import com.cloudwaer.common.core.result.ResultCode;
 import com.cloudwaer.common.core.service.GlobalSettingService;
 import com.cloudwaer.common.core.util.RedisUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -65,19 +66,19 @@ public class CaptchaValidationFilter extends OncePerRequestFilter {
 		}
 
 		if (!StringUtils.hasText(captchaId) || !StringUtils.hasText(captchaCode)) {
-			writeError(response, Result.fail(400, "缺少验证码参数"));
+			writeError(response, Result.fail(ResultCode.PARAM_ERROR, "缺少验证码参数"));
 			return;
 		}
 
 		String key = CAPTCHA_KEY_PREFIX + captchaId;
 		String expect = redisUtil.get(key);
 		if (!StringUtils.hasText(expect)) {
-			writeError(response, Result.fail(400, "验证码已过期，请重新获取"));
+			writeError(response, Result.fail(ResultCode.PARAM_ERROR, "验证码已过期，请重新获取"));
 			return;
 		}
 
 		if (!expect.equalsIgnoreCase(captchaCode)) {
-			writeError(response, Result.fail(400, "验证码错误"));
+			writeError(response, Result.fail(ResultCode.PARAM_ERROR, "验证码错误"));
 			return;
 		}
 

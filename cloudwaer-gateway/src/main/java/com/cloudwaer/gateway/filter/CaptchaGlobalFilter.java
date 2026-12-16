@@ -1,6 +1,7 @@
 package com.cloudwaer.gateway.filter;
 
 import com.cloudwaer.common.core.result.Result;
+import com.cloudwaer.common.core.result.ResultCode;
 import com.cloudwaer.common.core.service.GlobalSettingService;
 import com.cloudwaer.common.core.util.RedisUtil;
 import com.cloudwaer.common.core.util.WebFluxResponseUtil;
@@ -66,17 +67,17 @@ public class CaptchaGlobalFilter implements GlobalFilter, Ordered {
 		}
 
 		if (!StringUtils.hasText(captchaId) || !StringUtils.hasText(captchaCode)) {
-			return captchaError(exchange, 400, "请输入验证码");
+			return captchaError(exchange, "请输入验证码");
 		}
 
 		String key = CAPTCHA_KEY_PREFIX + captchaId;
 		String expect = redisUtil.get(key);
 		if (!StringUtils.hasText(expect)) {
-			return captchaError(exchange, 400, "验证码已过期，请重新获取");
+			return captchaError(exchange, "验证码已过期，请重新获取");
 		}
 
 		if (!expect.equalsIgnoreCase(captchaCode)) {
-			return captchaError(exchange, 400, "验证码错误");
+			return captchaError(exchange, "验证码错误");
 		}
 
 		// 校验通过后即刻删除，防止重复使用
@@ -89,9 +90,9 @@ public class CaptchaGlobalFilter implements GlobalFilter, Ordered {
 		return chain.filter(exchange);
 	}
 
-	private Mono<Void> captchaError(ServerWebExchange exchange, int code, String msg) {
+	private Mono<Void> captchaError(ServerWebExchange exchange, String msg) {
 		ServerHttpResponse response = exchange.getResponse();
-		Result<?> result = Result.fail(code, msg);
+		Result<?> result = Result.fail(ResultCode.PARAM_ERROR, msg);
 		return WebFluxResponseUtil.writeJson(response, HttpStatus.BAD_REQUEST, result, objectMapper);
 	}
 

@@ -1,11 +1,13 @@
 package com.cloudwaer.common.core.service;
 
+import com.cloudwaer.common.core.event.SettingPublishedEvent;
 import com.cloudwaer.common.core.util.RedisUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -92,6 +94,9 @@ public class GlobalSettingService {
 	@Autowired(required = false)
 	private ObjectMapper objectMapper;
 
+	@Autowired(required = false)
+	private ApplicationEventPublisher applicationEventPublisher;
+
 	@PostConstruct
 	public void init() {
 		refresh();
@@ -144,6 +149,10 @@ public class GlobalSettingService {
 		boolean ok = redisUtil != null && redisUtil.set(SNAPSHOT_KEY, json);
 		if (redisUtil != null) {
 			redisUtil.publish(NOTIFY_CHANNEL, map.get(PUBLISH_TIME_KEY));
+		}
+		// JVM 内事件：common-mq 桥接为 MQ fanout 广播（enabled=true 时），跨实例触发快照刷新
+		if (applicationEventPublisher != null) {
+			applicationEventPublisher.publishEvent(new SettingPublishedEvent(map.get(PUBLISH_TIME_KEY)));
 		}
 		log.info("GlobalSetting 已发布: keys={}, redisWritten={}", map.size(), ok);
 		return ok;

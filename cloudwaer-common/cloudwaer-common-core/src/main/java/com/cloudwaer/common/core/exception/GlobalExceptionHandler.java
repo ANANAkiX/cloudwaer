@@ -44,7 +44,7 @@ public class GlobalExceptionHandler {
 				.collect(Collectors.joining(", "));
 		}
 		log.error("参数校验异常: {}", message);
-		return Result.fail(ResultCode.PARAM_ERROR.getCode(), message);
+		return Result.fail(ResultCode.PARAM_ERROR, message);
 	}
 
 	/**
@@ -63,7 +63,7 @@ public class GlobalExceptionHandler {
 	public Result<?> handleNoResourceFoundException(NoResourceFoundException e) {
 		// 记录为 WARN 级别，因为这不是真正的错误，可能是浏览器或工具尝试访问不存在的资源
 		log.warn("资源未找到: {} - {}", e.getResourcePath(), e.getMessage());
-		return Result.fail(ResultCode.NOT_FOUND.getCode(), "请求的资源不存在");
+		return Result.fail(ResultCode.NOT_FOUND, "请求的资源不存在");
 	}
 
 	/**

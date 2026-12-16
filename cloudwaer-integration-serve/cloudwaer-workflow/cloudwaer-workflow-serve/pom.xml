@@ -53,6 +53,10 @@
             <groupId>com.cloudwaer</groupId>
             <artifactId>cloudwaer-common-redis</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.cloudwaer</groupId>
+            <artifactId>cloudwaer-common-mq</artifactId>
+        </dependency>
         <!-- 站内信（Feign → admin） -->
         <dependency>
             <groupId>com.cloudwaer</groupId>

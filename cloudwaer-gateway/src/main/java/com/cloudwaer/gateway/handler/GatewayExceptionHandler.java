@@ -28,7 +28,7 @@ public class GatewayExceptionHandler extends GlobalExceptionHandler {
 	public Result<?> handleNoResourceFoundException(NotFoundException e) {
 		// 记录为 WARN 级别，因为这不是真正的错误，可能是浏览器或工具尝试访问不存在的资源
 		log.warn("服务未找到: {} - {}", e.getMessage());
-		return Result.fail(ResultCode.NOT_SERVE_FOUND.getCode(), ResultCode.NOT_SERVE_FOUND.getMessage());
+		return Result.fail(ResultCode.NOT_SERVE_FOUND);
 	}
 
 	/**
@@ -40,7 +40,7 @@ public class GatewayExceptionHandler extends GlobalExceptionHandler {
 		Class<? extends Exception> aClass = e.getClass();
 		log.warn("路径未找到: {}", e.getMessage());
 		if (aClass.equals(org.springframework.web.reactive.resource.NoResourceFoundException.class)) {
-			return Result.fail(ResultCode.NOT_FOUND.getCode(), ResultCode.NOT_FOUND.getMessage());
+			return Result.fail(ResultCode.NOT_FOUND);
 		}
 		log.error("系统异常", e);
 		return super.handleException(e);

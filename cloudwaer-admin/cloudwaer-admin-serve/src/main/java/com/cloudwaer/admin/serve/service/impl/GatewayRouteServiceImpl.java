@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudwaer.admin.api.dto.GatewayRouteDTO;
 import com.cloudwaer.admin.serve.config.GatewayRefreshProperties;
+import com.cloudwaer.admin.serve.config.GatewayRouteMqNotifier;
 import com.cloudwaer.admin.serve.entity.GatewayRoute;
 import com.cloudwaer.admin.serve.mapper.GatewayRouteMapper;
 import com.cloudwaer.admin.serve.service.GatewayRouteCacheService;
@@ -13,6 +14,7 @@ import com.cloudwaer.admin.serve.service.GatewayRouteService;
 import com.cloudwaer.common.core.dto.PageDTO;
 import com.cloudwaer.common.core.dto.PageResult;
 import com.cloudwaer.common.core.exception.BusinessException;
+import com.cloudwaer.common.mq.config.MqProperties;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -26,6 +28,8 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestTemplate;
 
@@ -57,6 +61,12 @@ public class GatewayRouteServiceImpl extends ServiceImpl<GatewayRouteMapper, Gat
 
 	@Autowired
 	private GatewayRefreshProperties gatewayRefreshProperties;
+
+	@Autowired
+	private GatewayRouteMqNotifier gatewayRouteMqNotifier;
+
+	@Autowired
+	private MqProperties mqProperties;
 
 	@Override
 	public List<GatewayRouteDTO> getAllRoutes() {
@@ -146,6 +156,11 @@ public class GatewayRouteServiceImpl extends ServiceImpl<GatewayRouteMapper, Gat
 			updateCacheFromDatabase();
 		}
 
+		// 变更成功后广播刷新事件（MQ 关闭时静默跳过）
+		if (result) {
+			notifyRefreshAfterCommit();
+		}
+
 		return result;
 	}
 
@@ -178,6 +193,11 @@ public class GatewayRouteServiceImpl extends ServiceImpl<GatewayRouteMapper, Gat
 			updateCacheFromDatabase();
 		}
 
+		// 变更成功后广播刷新事件（MQ 关闭时静默跳过）
+		if (result) {
+			notifyRefreshAfterCommit();
+		}
+
 		return result;
 	}
 
@@ -191,7 +211,32 @@ public class GatewayRouteServiceImpl extends ServiceImpl<GatewayRouteMapper, Gat
 			updateCacheFromDatabase();
 		}
 
+		// 变更成功后广播刷新事件（MQ 关闭时静默跳过）
+		if (result) {
+			notifyRefreshAfterCommit();
+		}
+
 		return result;
+	}
+
+	/**
+	 * 事务提交后再广播路由刷新事件（避免网关在提交前重拉到旧数据）； MQ 关闭时静默跳过，由手动「刷新路由」的 HTTP 兜底。
+	 */
+	private void notifyRefreshAfterCommit() {
+		if (!mqProperties.isEnabled()) {
+			return;
+		}
+		if (TransactionSynchronizationManager.isSynchronizationActive()) {
+			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+				@Override
+				public void afterCommit() {
+					gatewayRouteMqNotifier.publishRefresh();
+				}
+			});
+		}
+		else {
+			gatewayRouteMqNotifier.publishRefresh();
+		}
 	}
 
 	@Override
@@ -201,7 +246,13 @@ public class GatewayRouteServiceImpl extends ServiceImpl<GatewayRouteMapper, Gat
 			log.info("开始刷新网关路由：从数据库查询最新配置并更新到Redis");
 			updateCacheFromDatabase();
 
-			// 2. 查找网关服务实例并通知刷新
+			// 2. MQ 广播：所有网关实例（含暂未启动的）收到事件后各自重载路由
+			if (mqProperties.isEnabled()) {
+				gatewayRouteMqNotifier.publishRefresh();
+				return true;
+			}
+
+			// 3. MQ 关闭：原 HTTP 逐实例通知兜底
 			if (discoveryClient == null) {
 				log.warn("DiscoveryClient未配置，无法通知网关刷新路由");
 				return false;

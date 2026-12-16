@@ -38,6 +38,11 @@
             <groupId>com.cloudwaer</groupId>
             <artifactId>cloudwaer-common-core</artifactId>
         </dependency>
+        <!-- 全局设置发布广播（cloudwaer.mq.enabled=true 时经 MQ 接收） -->
+        <dependency>
+            <groupId>com.cloudwaer</groupId>
+            <artifactId>cloudwaer-common-mq</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.cloudwaer</groupId>
             <artifactId>cloudwaer-common-security</artifactId>

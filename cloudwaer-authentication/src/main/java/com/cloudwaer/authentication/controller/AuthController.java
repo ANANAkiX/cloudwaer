@@ -75,7 +75,7 @@ public class AuthController {
 		LoginResponseDTO login = authService.login(loginRequest);
 		if (login == null) {
 			log.error("登录失败");
-			return Result.fail(ResultCode.LOGIN_ERROR_ACCOUNT.getCode(), ResultCode.LOGIN_ERROR_ACCOUNT.getMessage());
+			return Result.fail(ResultCode.LOGIN_ERROR_ACCOUNT);
 		}
 		Map<String, Object> result = new HashMap<>();
 		result.put("token", login.getToken()); // 只返回UUID包装的Token
@@ -127,7 +127,7 @@ public class AuthController {
 		// /auth/** 在权限过滤器排除名单内，@RequireLogin 不生效，这里显式校验登录态
 		Long userId = SecurityContextUtil.getCurrentUserId();
 		if (userId == null) {
-			return Result.fail(ResultCode.UNAUTHORIZED.getCode(), ResultCode.UNAUTHORIZED.getMessage());
+			return Result.fail(ResultCode.UNAUTHORIZED);
 		}
 		return Result.success(oauthService.buildBindAuthorizeUrl(providerType, clientId, returnTo, userId));
 	}
@@ -159,8 +159,7 @@ public class AuthController {
 			LoginResponseDTO login = authService.oauthLogin(oauthRequest);
 			if (login == null) {
 				log.error("第三方登录失败");
-				return Result.fail(ResultCode.LOGIN_ERROR_ACCOUNT.getCode(),
-						ResultCode.LOGIN_ERROR_ACCOUNT.getMessage());
+				return Result.fail(ResultCode.LOGIN_ERROR_ACCOUNT);
 			}
 			Map<String, Object> result = new HashMap<>();
 			result.put("status", "OK");
@@ -209,7 +208,7 @@ public class AuthController {
 		// /auth/** 在权限过滤器排除名单内，显式校验登录态
 		Long userId = SecurityContextUtil.getCurrentUserId();
 		if (userId == null) {
-			return Result.fail(ResultCode.UNAUTHORIZED.getCode(), ResultCode.UNAUTHORIZED.getMessage());
+			return Result.fail(ResultCode.UNAUTHORIZED);
 		}
 		return Result.success(oauthService.bindWithCode(oauthRequest.getProviderType(), oauthRequest.getCode(),
 				oauthRequest.getState(), userId));
@@ -225,7 +224,7 @@ public class AuthController {
 		// /auth/** 在权限过滤器排除名单内，显式校验登录态
 		Long userId = SecurityContextUtil.getCurrentUserId();
 		if (userId == null) {
-			return Result.fail(ResultCode.UNAUTHORIZED.getCode(), ResultCode.UNAUTHORIZED.getMessage());
+			return Result.fail(ResultCode.UNAUTHORIZED);
 		}
 		return Result.success(oauthService.unbind(providerType, userId));
 	}
@@ -240,7 +239,7 @@ public class AuthController {
 		// /auth/** 在权限过滤器排除名单内，显式校验登录态
 		Long userId = SecurityContextUtil.getCurrentUserId();
 		if (userId == null) {
-			return Result.fail(ResultCode.UNAUTHORIZED.getCode(), ResultCode.UNAUTHORIZED.getMessage());
+			return Result.fail(ResultCode.UNAUTHORIZED);
 		}
 		return Result.success(oauthService.listBindings(userId));
 	}
