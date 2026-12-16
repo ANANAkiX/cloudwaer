@@ -3,7 +3,10 @@ package com.cloudwaer.workflow.serve.service;
 import com.cloudwaer.admin.api.dto.SendMessageDTO;
 import com.cloudwaer.admin.api.dto.UserDTO;
 import com.cloudwaer.admin.api.feign.AdminFeignClient;
+import com.cloudwaer.common.mq.config.MqProperties;
+import com.cloudwaer.common.mq.publisher.MessagePublisher;
 import com.cloudwaer.workflow.serve.engine.action.NotifyActionExecutor;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
@@ -13,9 +16,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 站内信消费：通知动作 / 站内信监听器发布的 {@link NotifyActionExecutor.NotifyEvent} → 经 admin Feign
- * 落库到消息中心（sys_message）。
+ * 站内信消费：通知动作 / 站内信监听器发布的 {@link NotifyActionExecutor.NotifyEvent} → 投递到消息中心。
  * <p>
+ * 双通道：{@code cloudwaer.mq.enabled=true} 时入 MQ（admin 消费端异步落库）；false 时保持现状 Feign 直调。
  * 失败只记日志，不影响流程主链路。邮件/短信类型为预留口，暂不投递。
  */
 @Slf4j
@@ -24,6 +27,15 @@ public class NotifyEventConsumer {
 
 	@Autowired
 	private AdminFeignClient adminFeignClient;
+
+	@Autowired
+	private MqProperties mqProperties;
+
+	@Autowired
+	private MessagePublisher messagePublisher;
+
+	@Autowired
+	private ObjectMapper objectMapper;
 
 	@EventListener
 	public void onNotify(NotifyActionExecutor.NotifyEvent event) {
@@ -57,8 +69,14 @@ public class NotifyEventConsumer {
 			msg.setBizType("workflow_instance");
 			msg.setBizId(event.getInstanceId());
 			msg.setSenderName("系统");
-			adminFeignClient.sendMessage(msg);
-			log.info("[NotifyConsumer] 站内信已投递: users={}, title={}", userIds, event.getTitle());
+			if (mqProperties.isEnabled()) {
+				messagePublisher.send(SendMessageDTO.MQ_TOPIC, "inner", objectMapper.writeValueAsString(msg));
+				log.info("[NotifyConsumer] 站内信已入MQ: users={}, title={}", userIds, event.getTitle());
+			}
+			else {
+				adminFeignClient.sendMessage(msg);
+				log.info("[NotifyConsumer] 站内信已投递: users={}, title={}", userIds, event.getTitle());
+			}
 		}
 		catch (Exception e) {
 			log.error("[NotifyConsumer] 站内信投递失败: title={}, err={}", event.getTitle(), e.getMessage());

@@ -67,4 +67,19 @@ public class CommonConstants {
 	 */
 	public static final String CLIENT_BLOG = "blog";
 
+	/**
+	 * MQ：网关动态路由刷新事件（fanout 交换机；各网关实例匿名队列绑定，消费后失效缓存并重载路由）
+	 */
+	public static final String MQ_GATEWAY_ROUTE_REFRESH_EXCHANGE = "cloudwaer.gateway.route.refresh";
+
+	/**
+	 * MQ：网关拉取路由失败上报（持久化队列；admin 消费后广播刷新事件，网关重拉）
+	 */
+	public static final String MQ_GATEWAY_ROUTE_PULL_FAILED_QUEUE = "cloudwaer.gateway.route.pull-failed";
+
+	/**
+	 * MQ：全局设置发布广播（fanout 交换机；各服务实例匿名队列绑定，消费后刷新设置快照）
+	 */
+	public static final String MQ_SETTING_REFRESH_EXCHANGE = "cloudwaer.setting.refresh";
+
 }

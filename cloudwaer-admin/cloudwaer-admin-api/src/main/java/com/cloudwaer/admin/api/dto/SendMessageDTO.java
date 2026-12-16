@@ -16,6 +16,11 @@ public class SendMessageDTO implements Serializable {
 	private static final long serialVersionUID = 1L;
 
 	/**
+	 * 站内信 MQ 主题/队列（cloudwaer.mq.enabled=true 时生产端入队、admin 消费端消费；false 时生产端仍走 Feign 直调）
+	 */
+	public static final String MQ_TOPIC = "cloudwaer.notify";
+
+	/**
 	 * 收件人用户 ID 列表
 	 */
 	private List<Long> userIds;

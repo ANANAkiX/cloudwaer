@@ -66,6 +66,9 @@ public class DynamicRouteDefinitionLocator
 	@Autowired
 	private DynamicRouteProperties dynamicRouteProperties;
 
+	@Autowired(required = false)
+	private GatewayRoutePullFailureNotifier routePullFailureNotifier;
+
 	@Override
 	public Flux<RouteDefinition> getRouteDefinitions() {
 		// 如果应用未启动或WebClient未初始化，直接返回缓存的路由（避免启动时错误）
@@ -150,7 +153,13 @@ public class DynamicRouteDefinitionLocator
 					saveRoutesToRedis(routeDTOs);
 					return Flux.fromIterable(routeDefinitions);
 				})
-				.doOnError(error -> log.debug("加载动态路由配置失败: {}", error.getMessage()));
+				.doOnError(error -> {
+					log.debug("加载动态路由配置失败: {}", error.getMessage());
+					// MQ 开启时上报失败（持久化队列），admin 消费后广播刷新事件触发重拉
+					if (routePullFailureNotifier != null) {
+						routePullFailureNotifier.publishPullFailed(error.getMessage());
+					}
+				});
 		}
 		catch (Exception e) {
 			return Flux.error(e);
@@ -170,8 +179,9 @@ public class DynamicRouteDefinitionLocator
 			cachedRoutes.set(redisRoutes);
 			lastLoadTime = System.currentTimeMillis();
 			log.info("从Redis加载到 {} 条网关路由", redisRoutes.size());
-			// 后台刷新一次
-			loadRoutesAsync().subscribe();
+			// 后台刷新一次（admin 可能尚未就绪：失败降级为 info，等待 MQ 刷新事件或后续请求重试）
+			loadRoutesAsync().subscribe(rd -> {
+			}, error -> log.info("启动后台刷新未成功（admin 可能未就绪），等待 admin 经 MQ 触发刷新: {}", error.getMessage()));
 		}
 		else {
 			// 异步加载路由，不阻塞

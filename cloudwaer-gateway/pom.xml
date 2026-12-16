@@ -36,6 +36,11 @@
             <groupId>com.cloudwaer</groupId>
             <artifactId>cloudwaer-common-core</artifactId>
         </dependency>
+        <!-- 动态路由刷新事件（MQ 广播，cloudwaer.mq.enabled=true 时装配） -->
+        <dependency>
+            <groupId>com.cloudwaer</groupId>
+            <artifactId>cloudwaer-common-mq</artifactId>
+        </dependency>
         <!-- Spring Cloud Gateway -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>

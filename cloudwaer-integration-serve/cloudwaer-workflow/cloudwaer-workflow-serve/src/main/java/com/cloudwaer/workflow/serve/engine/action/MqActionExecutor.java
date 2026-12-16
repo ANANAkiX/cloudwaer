@@ -1,5 +1,6 @@
 package com.cloudwaer.workflow.serve.engine.action;
 
+import com.cloudwaer.common.mq.publisher.MessagePublisher;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -10,6 +11,8 @@ import org.springframework.stereotype.Component;
  * MQ 动作执行器：发送消息到队列
  * <p>
  * config: {"topic":"xxx","tag":"xxx","payload":"xxx"}
+ * <p>
+ * 经 {@link MessagePublisher} 统一出口：cloudwaer.mq.enabled=true 走 RabbitMQ，false 只记日志。
  */
 @Slf4j
 @Component
@@ -17,6 +20,9 @@ public class MqActionExecutor implements ActionExecutor {
 
 	@Autowired
 	private ObjectMapper objectMapper;
+
+	@Autowired
+	private MessagePublisher messagePublisher;
 
 	@Override
 	public String getActionType() {
@@ -36,9 +42,7 @@ public class MqActionExecutor implements ActionExecutor {
 				return;
 			}
 
-			// TODO: 对接 RabbitMQ / Kafka / RocketMQ
-			// 当前实现：记录日志，预留扩展口
-			log.info("[MQ] 消息已记录: topic={}, tag={}, payload={}", topic, tag, payload);
+			messagePublisher.send(topic, tag, payload);
 		}
 		catch (Exception e) {
 			log.error("[MQ] 发送失败: config={}, err={}", config, e.getMessage(), e);

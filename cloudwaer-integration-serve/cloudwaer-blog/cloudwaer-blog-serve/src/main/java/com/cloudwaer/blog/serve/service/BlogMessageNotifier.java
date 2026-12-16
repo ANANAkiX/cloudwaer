@@ -4,6 +4,9 @@ import com.cloudwaer.admin.api.dto.SendMessageDTO;
 import com.cloudwaer.admin.api.feign.AdminFeignClient;
 import com.cloudwaer.blog.serve.entity.BlogAuthorApply;
 import com.cloudwaer.blog.serve.entity.BlogComment;
+import com.cloudwaer.common.mq.config.MqProperties;
+import com.cloudwaer.common.mq.publisher.MessagePublisher;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -20,6 +23,7 @@ import java.util.List;
  * </p>
  *
  * <p>
+ * 双通道：{@code cloudwaer.mq.enabled=true} 时入 MQ（admin 消费端异步落库）；false 时 Feign 直调。
  * 后续规划（点赞/被回复等）在此追加方法即可，机制相同。
  * </p>
  *
@@ -41,6 +45,15 @@ public class BlogMessageNotifier {
 
 	@Autowired
 	private AdminFeignClient adminFeignClient;
+
+	@Autowired
+	private MqProperties mqProperties;
+
+	@Autowired
+	private MessagePublisher messagePublisher;
+
+	@Autowired
+	private ObjectMapper objectMapper;
 
 	/**
 	 * 文章审核结果 → 通知作者；通过时附文章详情链接
@@ -140,7 +153,12 @@ public class BlogMessageNotifier {
 			dto.setContent(content);
 			dto.setBizType(bizType);
 			dto.setBizId(bizId);
-			adminFeignClient.sendMessage(dto);
+			if (mqProperties.isEnabled()) {
+				messagePublisher.send(SendMessageDTO.MQ_TOPIC, "inner", objectMapper.writeValueAsString(dto));
+			}
+			else {
+				adminFeignClient.sendMessage(dto);
+			}
 		}
 		catch (Exception e) {
 			log.warn("站内信发送失败（不影响主流程）: userId={}, title={}, err={}", userId, title, e.getMessage());

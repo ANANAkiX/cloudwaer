@@ -63,6 +63,11 @@
             <groupId>com.cloudwaer</groupId>
             <artifactId>cloudwaer-common-ws</artifactId>
         </dependency>
+        <!-- 站内信 MQ 消费（cloudwaer.mq.enabled=true 时监听 cloudwaer.notify） -->
+        <dependency>
+            <groupId>com.cloudwaer</groupId>
+            <artifactId>cloudwaer-common-mq</artifactId>
+        </dependency>
         <!-- Spring Boot Web -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

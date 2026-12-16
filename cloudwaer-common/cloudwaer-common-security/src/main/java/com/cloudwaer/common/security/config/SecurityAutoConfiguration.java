@@ -8,11 +8,13 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.firewall.StrictHttpFirewall;
 
 /**
  * Spring Security自动配置 提供权限验证过滤器配置
@@ -41,6 +43,20 @@ public class SecurityAutoConfiguration {
 		}
 
 		return http.build();
+	}
+
+	/**
+	 * StrictHttpFirewall 默认拒绝路径中的编码斜杠（%2F），MQ 代理转发 RabbitMQ 默认 vhost "/" 必须编码为 %2F，这里放行（与
+	 * Tomcat encoded-solidus-handling=pass-through 配套）。
+	 */
+	@Bean
+	public WebSecurityCustomizer allowEncodedSlashFirewallCustomizer() {
+		return web -> {
+			StrictHttpFirewall firewall = new StrictHttpFirewall();
+			firewall.setAllowUrlEncodedSlash(true);
+			firewall.setAllowUrlEncodedPercent(true);
+			web.httpFirewall(firewall);
+		};
 	}
 
 	@Bean

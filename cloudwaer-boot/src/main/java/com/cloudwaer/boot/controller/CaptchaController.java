@@ -2,6 +2,7 @@ package com.cloudwaer.boot.controller;
 
 import com.cloudwaer.boot.config.CaptchaProperties;
 import com.cloudwaer.common.core.result.Result;
+import com.cloudwaer.common.core.result.ResultCode;
 import com.cloudwaer.common.core.service.GlobalSettingService;
 import com.cloudwaer.common.core.util.RedisUtil;
 import lombok.RequiredArgsConstructor;
@@ -63,7 +64,7 @@ public class CaptchaController {
 		}
 		catch (Exception e) {
 			log.error("生成验证码失败", e);
-			return Result.fail(500, "生成验证码失败");
+			return Result.fail(ResultCode.FAIL, "生成验证码失败");
 		}
 	}
 

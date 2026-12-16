@@ -53,7 +53,7 @@ public class PermissionAuthorizationFilter extends OncePerRequestFilter {
 
 		// 客户端绑定：有 Token 时校验 X-Client-Id 与登录 clientId 一致
 		if (!validateClientBinding(request)) {
-			writeErrorResponse(response, Result.fail(ResultCode.UNAUTHORIZED.getCode(), "客户端与Token不匹配"));
+			writeErrorResponse(response, Result.fail(ResultCode.UNAUTHORIZED, "客户端与Token不匹配"));
 			return;
 		}
 
@@ -66,7 +66,7 @@ public class PermissionAuthorizationFilter extends OncePerRequestFilter {
 				Long userId = SecurityContextUtil.getCurrentUserId();
 				if (userId == null) {
 					log.warn("接口要求登录但未登录或Token无效: method={}, path={}", request.getMethod(), path);
-					writeErrorResponse(response, Result.fail(ResultCode.UNAUTHORIZED.getCode(), "未登录或Token无效"));
+					writeErrorResponse(response, Result.fail(ResultCode.UNAUTHORIZED, "未登录或Token无效"));
 					return;
 				}
 				log.debug("登录校验通过: method={}, path={}, userId={}", request.getMethod(), path, userId);
@@ -84,7 +84,7 @@ public class PermissionAuthorizationFilter extends OncePerRequestFilter {
 			// 对于 enable=false 的接口，要求必须是内部服务调用
 			if (!isInternalCall(request)) {
 				log.warn("接口配置为 enable=false 但不是内部调用，拒绝访问: {} {}", request.getMethod(), request.getRequestURI());
-				writeErrorResponse(response, Result.fail(ResultCode.FORBIDDEN.getCode(), "仅限内部服务调用"));
+				writeErrorResponse(response, Result.fail(ResultCode.FORBIDDEN, "仅限内部服务调用"));
 				return;
 			}
 			log.info("@PermissionCode(enable=false) 且是内部调用，放行: {} {}", request.getMethod(), request.getRequestURI());
@@ -96,7 +96,7 @@ public class PermissionAuthorizationFilter extends OncePerRequestFilter {
 		String requiredPermissionCode = permissionCodeAnnotation.value();
 		if (requiredPermissionCode == null || requiredPermissionCode.isEmpty()) {
 			log.warn("@PermissionCode注解值为空，拒绝访问: {} {}", request.getMethod(), request.getRequestURI());
-			writeErrorResponse(response, Result.fail(ResultCode.FORBIDDEN.getCode(), "权限配置错误"));
+			writeErrorResponse(response, Result.fail(ResultCode.FORBIDDEN, "权限配置错误"));
 			return;
 		}
 
@@ -106,7 +106,7 @@ public class PermissionAuthorizationFilter extends OncePerRequestFilter {
 		// 如果用户未登录或没有权限信息，拒绝访问
 		if (userPermissions == null || userPermissions.isEmpty()) {
 			log.warn("用户未登录或没有权限信息: method={}, path={}", request.getMethod(), path);
-			writeErrorResponse(response, Result.fail(ResultCode.UNAUTHORIZED.getCode(), "未登录或Token无效"));
+			writeErrorResponse(response, Result.fail(ResultCode.UNAUTHORIZED, "未登录或Token无效"));
 			return;
 		}
 
@@ -114,7 +114,7 @@ public class PermissionAuthorizationFilter extends OncePerRequestFilter {
 		if (!userPermissions.contains(requiredPermissionCode)) {
 			log.warn("用户没有访问权限: method={}, path={}, requiredPermission={}, userPermissions={}", request.getMethod(),
 					path, requiredPermissionCode, userPermissions);
-			writeErrorResponse(response, Result.fail(ResultCode.FORBIDDEN.getCode(), "禁止访问"));
+			writeErrorResponse(response, Result.fail(ResultCode.FORBIDDEN, "禁止访问"));
 			return;
 		}
 

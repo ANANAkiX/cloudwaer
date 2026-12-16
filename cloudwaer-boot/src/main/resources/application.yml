@@ -58,6 +58,22 @@ spring:
       host: localhost
       port: 6379
 
+  # RabbitMQ（仅 cloudwaer.mq.enabled=true 时才会连接；关闭时本段闲置）
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+
+    listener:
+      simple:
+        # 站内信等监听：失败重试 3 次后放弃（不无限 requeue，防毒消息死循环）
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1000
+
   autoconfigure:
     exclude:
       - com.alibaba.cloud.nacos.NacosConfigAutoConfiguration
@@ -102,8 +118,9 @@ cloudwaer:
   #是否开启验证码（与 cloudwaer-ui/.env 的 VITE_LOGIN_CAPTCHA 保持一致，两边必须同步改）
   captcha:
     enabled: false
-  api-scanner:
-    serviceId: cloudwaer-boot
+  # MQ 开关：false=只记日志（默认，服务器无 broker 也能跑）；true=真发 RabbitMQ（先 net start RabbitMQ）
+  mq:
+    enabled: true
   # 本地文件兜底目录（sys_oss_config.provider=LOCAL 时）
   file:
     local-dir: ./uploads

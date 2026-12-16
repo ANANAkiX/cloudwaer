@@ -94,4 +94,11 @@ public class Result<T> implements Serializable {
 		return new Result<>(resultCode.getCode(), resultCode.getMessage(), null);
 	}
 
+	/**
+	 * 失败响应（使用ResultCode + 自定义消息）
+	 */
+	public static <T> Result<T> fail(ResultCode resultCode, String message) {
+		return new Result<>(resultCode.getCode(), message, null);
+	}
+
 }

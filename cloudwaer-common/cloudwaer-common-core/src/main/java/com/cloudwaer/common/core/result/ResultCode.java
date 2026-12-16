@@ -57,6 +57,11 @@ public enum ResultCode {
 	WORKFLOW_ERROR(503, "审批出错"),
 
 	/**
+	 * MQ 代理/远端 broker 错误（未激活配置、连接失败、RabbitMQ 拒绝等）
+	 */
+	MQ_ERROR(502, "MQ 服务错误"),
+
+	/**
 	 * 用户名或密码错误
 	 */
 	LOGIN_ERROR_ACCOUNT(1001, "用户名或密码错误"),
