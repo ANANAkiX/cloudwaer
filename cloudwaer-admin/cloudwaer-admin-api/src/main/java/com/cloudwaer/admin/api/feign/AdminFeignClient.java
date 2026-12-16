@@ -24,7 +24,7 @@ import java.util.Map;
  *
  * @author cloudwaer
  */
-@FeignClient(name = "cloudwaer-admin-serve", path = "/admin")
+@FeignClient(name = "cloudwaer-admin-serve", path = "/admin", fallback = AdminFeignClientFallback.class)
 public interface AdminFeignClient {
 
 	/**

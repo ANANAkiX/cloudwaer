@@ -1,0 +1,35 @@
+server:
+  # 保持 8081：各服务 bootstrap.yml 的 sentinel.transport.dashboard 已指向此端口
+  port: 8081
+
+spring:
+  application:
+    name: cloudwaer-sentinel
+  profiles:
+    active: dev
+  cloud:
+    nacos:
+      discovery:
+        server-addr: localhost:8848
+        namespace: ""
+      config:
+        server-addr: localhost:8848
+        namespace: ""
+        file-extension: yml
+        shared-configs:
+          - data-id: application-common.yml
+            group: DEFAULT_GROUP
+            refresh: true
+          - data-id: application-cloudwaer-sentinel-dev.yml
+            group: DEFAULT_GROUP
+            refresh: true
+
+management:
+  metrics:
+    export:
+      simple:
+        enabled: false
+  endpoints:
+    web:
+      exposure:
+        include: health,info

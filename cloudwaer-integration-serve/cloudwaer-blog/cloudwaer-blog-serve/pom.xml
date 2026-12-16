@@ -139,7 +139,12 @@
             <artifactId>poi-ooxml</artifactId>
             <version>5.2.5</version>
         </dependency>
-    </dependencies>
+            <!-- Sentinel (SCA starter: transport + annotation aspect + webmvc/webflux adapter) -->
+        <dependency>
+            <groupId>com.alibaba.cloud</groupId>
+            <artifactId>spring-cloud-starter-alibaba-sentinel</artifactId>
+        </dependency>
+</dependencies>
 
     <build>
         <plugins>

@@ -82,6 +82,10 @@ spring:
       - com.alibaba.cloud.nacos.discovery.NacosServiceRegistryAutoConfiguration
 
   cloud:
+    sentinel:
+      transport:
+        dashboard: localhost:8081
+      eager: true
     bootstrap:
       enabled: false
     discovery:

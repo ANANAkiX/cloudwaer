@@ -252,7 +252,12 @@
             <artifactId>lombok</artifactId>
             <scope>provided</scope>
         </dependency>
-    </dependencies>
+            <!-- Sentinel (SCA starter: transport + annotation aspect + webmvc/webflux adapter) -->
+        <dependency>
+            <groupId>com.alibaba.cloud</groupId>
+            <artifactId>spring-cloud-starter-alibaba-sentinel</artifactId>
+        </dependency>
+</dependencies>
 
     <build>
         <plugins>

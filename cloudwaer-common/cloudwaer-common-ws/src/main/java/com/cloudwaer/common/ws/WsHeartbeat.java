@@ -47,7 +47,7 @@ public class WsHeartbeat implements SmartLifecycle {
 		});
 		scheduler.scheduleAtFixedRate(this::sweep, heartbeatSeconds, heartbeatSeconds, TimeUnit.SECONDS);
 		running = true;
-		log.info("WS 心跳已启动: interval={}s, timeout={}ms", heartbeatSeconds, timeoutMillis);
+		log.info("WS 已连接: interval={}s, timeout={}ms", heartbeatSeconds, timeoutMillis);
 	}
 
 	private void sweep() {

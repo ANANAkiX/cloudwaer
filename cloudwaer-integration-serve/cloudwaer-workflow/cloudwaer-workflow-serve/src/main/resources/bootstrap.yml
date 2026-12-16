@@ -7,6 +7,10 @@ spring:
   profiles:
     active: dev
   cloud:
+    sentinel:
+      transport:
+        dashboard: localhost:8081
+      eager: true
     nacos:
       discovery:
         server-addr: localhost:8848
@@ -32,3 +36,7 @@ management:
     web:
       exposure:
         include: health,info
+
+feign:
+  sentinel:
+    enabled: true
