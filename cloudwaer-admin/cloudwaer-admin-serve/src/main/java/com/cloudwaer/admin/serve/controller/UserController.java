@@ -7,6 +7,7 @@ import com.cloudwaer.common.core.annotation.PermissionCode;
 import com.cloudwaer.common.core.dto.PageDTO;
 import com.cloudwaer.common.core.dto.PageResult;
 import com.cloudwaer.common.core.result.Result;
+import com.cloudwaer.common.idempotence.annotation.Idempotent;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
@@ -85,6 +86,7 @@ public class UserController {
 	 */
 	@PostMapping("/save")
 	@PermissionCode("admin:user:add")
+	@Idempotent(key = "#userDTO.username", prefix = "admin:user:save:", ttl = 30)
 	@Operation(summary = "新增用户", description = "创建新的用户")
 	public Result<Boolean> saveUser(@RequestBody @Validated UserDTO userDTO) {
 		Boolean result = userService.saveUser(userDTO);
@@ -96,6 +98,7 @@ public class UserController {
 	 */
 	@PostMapping("/register")
 	@PermissionCode(value = "admin:user:register", enable = false)
+	@Idempotent(key = "#registerDTO.username", prefix = "admin:user:register:", ttl = 30)
 	@Operation(summary = "用户注册", description = "创建新用户并分配访客角色，仅限内部服务调用")
 	public Result<Boolean> register(@RequestBody @Validated RegisterDTO registerDTO) {
 		Boolean result = userService.register(registerDTO);

@@ -4,6 +4,7 @@ import com.cloudwaer.common.core.annotation.PermissionCode;
 import com.cloudwaer.common.core.annotation.RequireLogin;
 import com.cloudwaer.common.core.dto.PageResult;
 import com.cloudwaer.common.core.result.Result;
+import com.cloudwaer.common.idempotence.annotation.Idempotent;
 import com.cloudwaer.wiki.api.dto.WikiSpaceDTO;
 import com.cloudwaer.wiki.api.dto.WikiSpaceSaveDTO;
 import com.cloudwaer.wiki.serve.service.WikiSpaceService;
@@ -54,6 +55,7 @@ public class WikiSpaceController {
 
 	@PostMapping("/save")
 	@PermissionCode("wiki:space:add")
+	@Idempotent(key = "#dto.name", prefix = "wiki:space:save:", ttl = 30)
 	@Operation(summary = "新增空间")
 	public Result<Boolean> save(@RequestBody @Valid WikiSpaceSaveDTO dto) {
 		return Result.success(wikiSpaceService.save(dto));

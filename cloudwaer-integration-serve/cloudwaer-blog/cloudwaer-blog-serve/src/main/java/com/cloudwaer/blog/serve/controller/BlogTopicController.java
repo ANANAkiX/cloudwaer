@@ -11,6 +11,7 @@ import com.cloudwaer.common.core.annotation.PermissionCode;
 import com.cloudwaer.common.core.annotation.RequireLogin;
 import com.cloudwaer.common.core.dto.PageResult;
 import com.cloudwaer.common.core.result.Result;
+import com.cloudwaer.common.idempotence.annotation.Idempotent;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
@@ -84,6 +85,7 @@ public class BlogTopicController {
 	@PostMapping("/topic/save")
 	@RequireLogin
 	@PermissionCode("blog:topic:post")
+	@Idempotent(prefix = "blog:topic:save:", ttl = 15, message = "发布中，请勿重复提交")
 	@Operation(summary = "发布话题")
 	public Result<Long> save(@RequestBody @Validated TopicSaveDTO dto) {
 		return Result.success(blogTopicService.saveTopic(dto));
@@ -95,6 +97,8 @@ public class BlogTopicController {
 	@PostMapping("/topic/reply")
 	@RequireLogin
 	@PermissionCode("blog:topic:post")
+	@Idempotent(key = "#dto.topicId + ':' + #dto.content", prefix = "blog:topic:reply:", ttl = 15,
+			message = "回复提交中，请勿重复提交")
 	@Operation(summary = "回复话题")
 	public Result<Long> reply(@RequestBody @Validated TopicReplySaveDTO dto) {
 		return Result.success(blogTopicService.reply(dto));

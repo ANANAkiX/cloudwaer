@@ -4,6 +4,7 @@ import com.cloudwaer.common.core.annotation.PermissionCode;
 import com.cloudwaer.common.core.dto.PageDTO;
 import com.cloudwaer.common.core.dto.PageResult;
 import com.cloudwaer.common.core.result.Result;
+import com.cloudwaer.common.idempotence.annotation.Idempotent;
 import com.cloudwaer.workflow.api.dto.TaskCompleteDTO;
 import com.cloudwaer.workflow.api.dto.WorkflowTaskDTO;
 import com.cloudwaer.workflow.serve.service.WorkflowTaskService;
@@ -54,6 +55,7 @@ public class WorkflowTaskController {
 
 	@PostMapping("/claim")
 	@PermissionCode("workflow:task:claim")
+	@Idempotent(key = "#taskId", prefix = "wf:task:claim:", ttl = 15)
 	@Operation(summary = "认领任务")
 	public Result<Boolean> claim(@RequestParam String taskId) {
 		return Result.success(taskService.claim(taskId));
@@ -61,6 +63,8 @@ public class WorkflowTaskController {
 
 	@PostMapping("/complete")
 	@PermissionCode("workflow:task:complete")
+	@Idempotent(key = "#dto.taskId + ':' + #dto.action", prefix = "wf:task:complete:", ttl = 15,
+			message = "任务处理中，请勿重复提交")
 	@Operation(summary = "完成任务（审批/驳回/转办/退回）")
 	public Result<Boolean> complete(@Valid @RequestBody TaskCompleteDTO dto) {
 		return Result.success(taskService.complete(dto));

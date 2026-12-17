@@ -27,6 +27,7 @@
         <module>cloudwaer-common-datasource</module>
         <module>cloudwaer-common-mq</module>
         <module>cloudwaer-common-ws</module>
+        <module>cloudwaer-common-idempotence</module>
     </modules>
 </project>
 

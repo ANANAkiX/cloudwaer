@@ -6,6 +6,7 @@ import com.cloudwaer.blog.serve.service.BlogCommentService;
 import com.cloudwaer.common.core.annotation.RequireLogin;
 import com.cloudwaer.common.core.dto.PageResult;
 import com.cloudwaer.common.core.result.Result;
+import com.cloudwaer.common.idempotence.annotation.Idempotent;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -40,6 +41,8 @@ public class BlogCommentController {
 	 */
 	@PostMapping("/comment/add")
 	@RequireLogin
+	@Idempotent(key = "#dto.articleId + ':' + #dto.content", prefix = "blog:comment:add:", ttl = 15,
+			message = "评论提交中，请勿重复提交")
 	@Operation(summary = "发表评论", description = "登录用户发表，审核通过后前台可见")
 	public Result<Long> add(@RequestBody @Validated CommentSaveDTO dto, HttpServletRequest request) {
 		return Result.success(blogCommentService.addComment(dto, resolveClientIp(request)));

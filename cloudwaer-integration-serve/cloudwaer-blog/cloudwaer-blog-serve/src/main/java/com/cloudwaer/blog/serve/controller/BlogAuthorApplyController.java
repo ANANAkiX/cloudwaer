@@ -6,6 +6,7 @@ import com.cloudwaer.common.core.annotation.PermissionCode;
 import com.cloudwaer.common.core.annotation.RequireLogin;
 import com.cloudwaer.common.core.dto.PageResult;
 import com.cloudwaer.common.core.result.Result;
+import com.cloudwaer.common.idempotence.annotation.Idempotent;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
@@ -35,6 +36,7 @@ public class BlogAuthorApplyController {
 	 */
 	@PostMapping("/apply")
 	@RequireLogin
+	@Idempotent(key = "#auth.userId", prefix = "blog:author:apply:", ttl = 60, message = "申请已提交，请勿重复申请")
 	@Operation(summary = "申请成为博客主", description = "登录访客自助申请，待管理员在用户页分配 BLOGGER")
 	public Result<Long> apply(@RequestParam(value = "reason", required = false) String reason) {
 		return Result.success(blogAuthorApplyService.apply(reason));

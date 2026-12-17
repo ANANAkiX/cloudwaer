@@ -2,6 +2,7 @@ package com.cloudwaer.wiki.serve.controller;
 
 import com.cloudwaer.common.core.annotation.PermissionCode;
 import com.cloudwaer.common.core.result.Result;
+import com.cloudwaer.common.idempotence.annotation.Idempotent;
 import com.cloudwaer.wiki.api.dto.WikiDocDTO;
 import com.cloudwaer.wiki.api.dto.WikiDocSaveDTO;
 import com.cloudwaer.wiki.serve.service.WikiDocService;
@@ -43,6 +44,7 @@ public class WikiDocController {
 
 	@PostMapping("/save")
 	@PermissionCode("wiki:doc:add")
+	@Idempotent(key = "#dto.spaceId + ':' + #dto.title", prefix = "wiki:doc:save:", ttl = 15)
 	@Operation(summary = "新增文档")
 	public Result<Boolean> save(@RequestBody @Valid WikiDocSaveDTO dto) {
 		return Result.success(wikiDocService.save(dto));

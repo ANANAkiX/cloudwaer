@@ -46,6 +46,11 @@
             <groupId>com.cloudwaer</groupId>
             <artifactId>cloudwaer-common-security</artifactId>
         </dependency>
+        <!-- 接口幂等 -->
+        <dependency>
+            <groupId>com.cloudwaer</groupId>
+            <artifactId>cloudwaer-common-idempotence</artifactId>
+        </dependency>
         <!-- Spring Boot Web -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

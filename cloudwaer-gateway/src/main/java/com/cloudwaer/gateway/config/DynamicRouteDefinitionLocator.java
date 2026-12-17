@@ -8,10 +8,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.gateway.filter.FilterDefinition;
+import org.springframework.cloud.gateway.event.RefreshRoutesEvent;
 import org.springframework.cloud.gateway.handler.predicate.PredicateDefinition;
 import org.springframework.cloud.gateway.route.RouteDefinition;
 import org.springframework.cloud.gateway.route.RouteDefinitionLocator;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.ApplicationListener;
 import org.springframework.core.Ordered;
 import org.springframework.core.ParameterizedTypeReference;
@@ -31,6 +33,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -68,6 +72,28 @@ public class DynamicRouteDefinitionLocator
 
 	@Autowired(required = false)
 	private GatewayRoutePullFailureNotifier routePullFailureNotifier;
+
+	@Autowired(required = false)
+	private ApplicationEventPublisher applicationEventPublisher;
+
+	/**
+	 * 拉取失败后的本地定时重试调度器（守护线程；MQ 上报被限流时保证重试活性）
+	 */
+	private final ScheduledExecutorService retryScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+		Thread t = new Thread(r, "gateway-route-retry");
+		t.setDaemon(true);
+		return t;
+	});
+
+	/**
+	 * 已有重试任务在途（同一时刻最多一个）
+	 */
+	private final AtomicBoolean retryScheduled = new AtomicBoolean(false);
+
+	/**
+	 * 失败后重试间隔（毫秒）
+	 */
+	private static final long RETRY_INTERVAL_MS = 10_000;
 
 	@Override
 	public Flux<RouteDefinition> getRouteDefinitions() {
@@ -107,6 +133,25 @@ public class DynamicRouteDefinitionLocator
 	 */
 	public void invalidateCache() {
 		this.lastLoadTime = 0;
+	}
+
+	/**
+	 * 调度一次失败重试：失效缓存并发布 RefreshRoutesEvent，触发本实例重拉路由。 每 {@link #RETRY_INTERVAL_MS}
+	 * 一次持续重试，直到某次拉取成功（成功后不再调度）。 这是「失败驱动」链路的活性兜底：MQ 上报被 10 秒限流丢弃时，重试链条不会断。
+	 */
+	private void scheduleRetry() {
+		if (applicationEventPublisher == null) {
+			return;
+		}
+		if (!retryScheduled.compareAndSet(false, true)) {
+			return;
+		}
+		retryScheduler.schedule(() -> {
+			retryScheduled.set(false);
+			log.info("路由拉取失败，{}ms 后重拉动态路由…", RETRY_INTERVAL_MS);
+			invalidateCache();
+			applicationEventPublisher.publishEvent(new RefreshRoutesEvent(this));
+		}, RETRY_INTERVAL_MS, TimeUnit.MILLISECONDS);
 	}
 
 	/**
@@ -159,6 +204,8 @@ public class DynamicRouteDefinitionLocator
 					if (routePullFailureNotifier != null) {
 						routePullFailureNotifier.publishPullFailed(error.getMessage());
 					}
+					// 本地定时重试：上报被限流/广播丢失时保证重试活性，LB 就绪后下一次即成功
+					scheduleRetry();
 				});
 		}
 		catch (Exception e) {

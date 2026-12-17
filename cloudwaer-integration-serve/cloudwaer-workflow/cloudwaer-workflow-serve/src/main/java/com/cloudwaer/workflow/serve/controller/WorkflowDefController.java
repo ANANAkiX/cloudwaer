@@ -4,6 +4,7 @@ import com.cloudwaer.common.core.annotation.PermissionCode;
 import com.cloudwaer.common.core.dto.PageDTO;
 import com.cloudwaer.common.core.dto.PageResult;
 import com.cloudwaer.common.core.result.Result;
+import com.cloudwaer.common.idempotence.annotation.Idempotent;
 import com.cloudwaer.workflow.api.dto.WorkflowDefDTO;
 import com.cloudwaer.workflow.serve.service.WorkflowDefService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -58,6 +59,7 @@ public class WorkflowDefController {
 
 	@PostMapping("/publish")
 	@PermissionCode("workflow:def:publish")
+	@Idempotent(key = "#id", prefix = "wf:def:publish:", ttl = 30)
 	@Operation(summary = "发布流程定义")
 	public Result<Boolean> publish(@RequestParam Long id) {
 		return Result.success(defService.publish(id));

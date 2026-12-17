@@ -78,7 +78,12 @@ public enum ResultCode {
 	/**
 	 * Token无效
 	 */
-	TOKEN_INVALID(1003, "Token无效");
+	TOKEN_INVALID(1003, "Token无效"),
+
+	/**
+	 * 重复请求（幂等拦截）
+	 */
+	DUPLICATE_REQUEST(409, "请勿重复提交");
 
 	private final Integer code;
 

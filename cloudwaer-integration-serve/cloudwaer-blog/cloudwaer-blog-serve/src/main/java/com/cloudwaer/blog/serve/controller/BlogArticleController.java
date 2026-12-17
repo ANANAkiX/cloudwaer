@@ -11,6 +11,7 @@ import com.cloudwaer.common.core.annotation.RequireLogin;
 import com.cloudwaer.common.core.dto.PageResult;
 import com.cloudwaer.common.core.exception.BusinessException;
 import com.cloudwaer.common.core.result.Result;
+import com.cloudwaer.common.idempotence.annotation.Idempotent;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
@@ -72,6 +73,7 @@ public class BlogArticleController {
 	 */
 	@PostMapping("/save")
 	@PermissionCode("blog:article:add")
+	@Idempotent(prefix = "blog:article:save:", ttl = 15)
 	@Operation(summary = "新增文章", description = "创建文章；返回落库发布状态（0草稿/1已发布/3待审核）")
 	public Result<Integer> save(@RequestBody @Validated ArticleSaveDTO saveDTO) {
 		return Result.success(blogArticleService.saveArticle(saveDTO));

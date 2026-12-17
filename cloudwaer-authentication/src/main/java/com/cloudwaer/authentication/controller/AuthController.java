@@ -13,6 +13,7 @@ import com.cloudwaer.common.core.annotation.PermissionCode;
 import com.cloudwaer.common.core.result.Result;
 import com.cloudwaer.common.core.result.ResultCode;
 import com.cloudwaer.common.core.util.SecurityContextUtil;
+import com.cloudwaer.common.idempotence.annotation.Idempotent;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
@@ -88,6 +89,7 @@ public class AuthController {
 	 */
 	@PostMapping("/register")
 	@PermissionCode(value = "auth:register", enable = false)
+	@Idempotent(key = "#registerRequest.username", prefix = "auth:register:", ttl = 30, message = "注册处理中，请勿重复提交")
 	@Operation(summary = "用户注册", description = "匿名注册新用户，默认分配访客角色")
 	public Result<Boolean> register(@Validated @RequestBody RegisterRequestDTO registerRequest) {
 		return Result.success(authService.register(registerRequest));
@@ -187,6 +189,7 @@ public class AuthController {
 	 */
 	@PostMapping("/oauth/register")
 	@PermissionCode(value = "auth:oauth:register", enable = false)
+	@Idempotent(key = "#registerRequest.username", prefix = "auth:oauth:register:", ttl = 30, message = "注册处理中，请勿重复提交")
 	@Operation(summary = "第三方登录后注册并绑定", description = "用注册票据建号（访客角色）并绑定授权的第三方账号，成功后直接登录")
 	public Result<Map<String, Object>> oauthRegister(@Validated @RequestBody OauthRegisterRequestDTO registerRequest) {
 		LoginResponseDTO login = oauthService.registerWithTicket(registerRequest);
@@ -203,6 +206,7 @@ public class AuthController {
 	 */
 	@PostMapping("/oauth/bind")
 	@PermissionCode(value = "auth:oauth:bind", enable = false)
+	@Idempotent(key = "#oauthRequest.code", prefix = "auth:oauth:bind:", ttl = 30, message = "绑定处理中，请勿重复提交")
 	@Operation(summary = "绑定第三方账号", description = "需已登录：用授权码将第三方账号绑定到当前用户")
 	public Result<Boolean> oauthBind(@Validated @RequestBody OauthLoginRequestDTO oauthRequest) {
 		// /auth/** 在权限过滤器排除名单内，显式校验登录态

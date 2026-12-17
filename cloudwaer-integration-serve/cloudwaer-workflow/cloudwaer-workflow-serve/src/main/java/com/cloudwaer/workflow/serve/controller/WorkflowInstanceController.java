@@ -4,6 +4,7 @@ import com.cloudwaer.common.core.annotation.PermissionCode;
 import com.cloudwaer.common.core.dto.PageDTO;
 import com.cloudwaer.common.core.dto.PageResult;
 import com.cloudwaer.common.core.result.Result;
+import com.cloudwaer.common.idempotence.annotation.Idempotent;
 import com.cloudwaer.workflow.api.dto.ProcessStartDTO;
 import com.cloudwaer.workflow.api.dto.WorkflowInstanceDTO;
 import com.cloudwaer.workflow.serve.service.WorkflowInstanceService;
@@ -30,6 +31,7 @@ public class WorkflowInstanceController {
 
 	@PostMapping("/start")
 	@PermissionCode("workflow:instance:start")
+	@Idempotent(key = "#dto.defKey + ':' + #dto.title", prefix = "wf:start:", ttl = 15, message = "流程发起中，请勿重复提交")
 	@Operation(summary = "启动流程")
 	public Result<String> start(@Valid @RequestBody ProcessStartDTO dto) {
 		return Result.success(instanceService.startProcess(dto));

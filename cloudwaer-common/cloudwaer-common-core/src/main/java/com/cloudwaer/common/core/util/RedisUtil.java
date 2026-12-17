@@ -94,6 +94,24 @@ public class RedisUtil {
 	}
 
 	/**
+	 * 不存在时才写入（SET NX EX）。
+	 * @return {@code true}=写入成功；{@code false}=key 已存在；{@code null}=Redis 不可用或异常
+	 */
+	public Boolean setIfAbsent(String key, String value, long seconds) {
+		if (key == null || value == null || !isAvailable()) {
+			return null;
+		}
+		try {
+			Boolean ok = stringRedisTemplate.opsForValue().setIfAbsent(key, value, seconds, TimeUnit.SECONDS);
+			return ok;
+		}
+		catch (Exception e) {
+			log.error("Redis setIfAbsent failed: key={}", key, e);
+			return null;
+		}
+	}
+
+	/**
 	 * 设置字符串值（Duration 过期）
 	 */
 	public boolean set(String key, String value, Duration duration) {
