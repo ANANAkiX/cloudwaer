@@ -20,7 +20,7 @@ import org.springframework.cloud.openfeign.EnableFeignClients;
 public class CloudwaerBootApplication {
 
 	public static void main(String[] args) {
-		SpringApplication.run(CloudwaerBootApplication.class, args);
+		SpringApplication.run(CloudwaerBootApplication.class, BootFeatureFlags.rewriteArgs(args));
 	}
 
 }
