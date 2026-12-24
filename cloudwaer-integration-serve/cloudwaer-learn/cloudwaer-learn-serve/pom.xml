@@ -52,6 +52,10 @@
         </dependency>
         <dependency>
             <groupId>com.cloudwaer</groupId>
+            <artifactId>cloudwaer-common-log-store</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.cloudwaer</groupId>
             <artifactId>cloudwaer-common-redis</artifactId>
         </dependency>
         <!-- Spring Boot Web -->

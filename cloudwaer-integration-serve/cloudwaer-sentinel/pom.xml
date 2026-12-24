@@ -58,6 +58,11 @@
             <groupId>com.cloudwaer</groupId>
             <artifactId>cloudwaer-common-security</artifactId>
         </dependency>
+        <!-- 请求日志存储（AOP 采集 + ES 落地） -->
+        <dependency>
+            <groupId>com.cloudwaer</groupId>
+            <artifactId>cloudwaer-common-log-store</artifactId>
+        </dependency>
 
         <!-- Spring Cloud Bootstrap + Nacos（服务注册/配置，与其他 serve 一致） -->
         <dependency>

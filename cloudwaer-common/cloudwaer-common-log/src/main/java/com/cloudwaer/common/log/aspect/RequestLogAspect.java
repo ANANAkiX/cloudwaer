@@ -1,6 +1,7 @@
 package com.cloudwaer.common.log.aspect;
 
 import com.cloudwaer.common.core.service.GlobalSettingService;
+import com.cloudwaer.common.core.result.Result;
 import com.cloudwaer.common.log.config.LogProperties;
 import com.cloudwaer.common.log.model.LogRecord;
 import com.cloudwaer.common.log.service.LogSaver;
@@ -64,8 +65,10 @@ public class RequestLogAspect {
 
 		boolean success = true;
 		String errorMsg = null;
+		Object ret = null;
 		try {
-			return pjp.proceed();
+			ret = pjp.proceed();
+			return ret;
 		}
 		catch (Throwable ex) {
 			success = false;
@@ -84,6 +87,7 @@ public class RequestLogAspect {
 			rec.setClassName(ms.getDeclaringTypeName());
 			rec.setMethodName(m.getName());
 			rec.setSuccess(success);
+			rec.setLevel(resolveLevel(ret, success, method));
 			rec.setError(errorMsg);
 			executor.execute(() -> {
 				try {
@@ -94,6 +98,19 @@ public class RequestLogAspect {
 				}
 			});
 		}
+	}
+
+	/**
+	 * 级别判定：抛异常=exception；Result 业务失败=error；GET 成功=debug（只读流量）；其余成功=info
+	 */
+	private String resolveLevel(Object ret, boolean success, String httpMethod) {
+		if (!success) {
+			return "exception";
+		}
+		if (ret instanceof Result<?> r && r.getCode() != null && r.getCode() != 200) {
+			return "error";
+		}
+		return "GET".equalsIgnoreCase(httpMethod) ? "debug" : "info";
 	}
 
 	private boolean shouldExclude(String uri, String httpMethod, ProceedingJoinPoint pjp) {

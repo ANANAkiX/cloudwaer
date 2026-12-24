@@ -36,6 +36,10 @@
             <groupId>com.cloudwaer</groupId>
             <artifactId>cloudwaer-common-core</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.cloudwaer</groupId>
+            <artifactId>cloudwaer-common-log-store</artifactId>
+        </dependency>
         <!-- 全局设置发布广播（cloudwaer.mq.enabled=true 时经 MQ 接收） -->
         <dependency>
             <groupId>com.cloudwaer</groupId>

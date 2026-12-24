@@ -34,3 +34,12 @@ spring:
         locator:
           enabled: false  # 禁用自动发现路由，使用动态路由管理
           lower-case-service-id: true
+
+# 网关请求日志：写 ES（无数据源不落 MySQL；查询页走 ES 可见网关流量）
+cloudwaer:
+  log-store:
+    enabled: true
+    level: all
+    es:
+      uris: http://localhost:9200
+      index: request_log

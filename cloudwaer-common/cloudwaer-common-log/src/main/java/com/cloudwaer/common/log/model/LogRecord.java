@@ -21,6 +21,8 @@ public class LogRecord {
 
 	private boolean success; // 是否成功
 
+	private String level; // debug(GET成功) / info(写操作成功) / error(Result失败) / exception(抛异常)
+
 	private String error; // 异常摘要（可选）
 
 }

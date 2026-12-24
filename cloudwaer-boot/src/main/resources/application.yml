@@ -122,6 +122,14 @@ cloudwaer:
   #是否开启验证码（与 cloudwaer-ui/.env 的 VITE_LOGIN_CAPTCHA 保持一致，两边必须同步改）
   captcha:
     enabled: false
+  # 请求日志存储：MySQL(sys_request_log) + ES(request_log) 双写，查询页优先 ES、MySQL 兜底
+  log-store:
+    enabled: true
+    level: all          # all=全部请求；error=仅 error/exception
+    store: both         # both / mysql / es
+    es:
+      uris: http://localhost:9200
+      index: request_log
   # MQ 开关：false=只记日志（默认，服务器无 broker 也能跑）；true=真发 RabbitMQ（先 net start RabbitMQ）
   mq:
     enabled: true

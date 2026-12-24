@@ -53,11 +53,10 @@ public class SentinelHotspotRuleController {
 		try {
 			// 只读客户端，不回写仓库（saveAll 是全局清空语义，会误删其他应用的规则）
 			List<ParamFlowRuleEntity> rules = sentinelApiClient.fetchParamFlowRulesOfMachine(app, ip, port)
-					.get(5000, TimeUnit.MILLISECONDS);
+				.get(5000, TimeUnit.MILLISECONDS);
 			if (rules == null || rules.isEmpty()) {
 				persistence.restoreToMachine(app, ip, port);
-				rules = sentinelApiClient.fetchParamFlowRulesOfMachine(app, ip, port)
-						.get(5000, TimeUnit.MILLISECONDS);
+				rules = sentinelApiClient.fetchParamFlowRulesOfMachine(app, ip, port).get(5000, TimeUnit.MILLISECONDS);
 			}
 			return Result.success(rules);
 		}
