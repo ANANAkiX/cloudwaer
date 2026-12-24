@@ -44,17 +44,17 @@ CREATE TABLE `search_field`  (
 -- ----------------------------
 -- Records of search_field
 -- ----------------------------
-INSERT INTO `search_field` VALUES (2200000000000000101, 'admin.permission', 'permissionName', 'permission_name', '权限名称', 'contains', 20, 1, 1, '2026-11-28 22:48:43', 'system', '2026-11-28 22:48:43', 'system', 1);
-INSERT INTO `search_field` VALUES (2200000000000000102, 'admin.permission', 'permissionCode', 'permission_code', '权限码', 'contains', 30, 1, 2, '2026-11-28 22:48:43', 'system', '2026-11-28 22:48:43', 'system', 1);
-INSERT INTO `search_field` VALUES (2200000000000000103, 'admin.permission', 'description', 'description', '描述', 'contains', 5, 0, 3, '2026-11-28 22:48:43', 'system', '2026-11-28 22:48:43', 'system', 1);
+INSERT INTO `search_field` VALUES (2132183869019090946, 'admin.permission', 'permissionName', 'permission_name', '权限名称', 'contains', 20, 1, 1, '2026-12-14 02:40:23', NULL, '2026-12-14 02:40:23', NULL, 1);
+INSERT INTO `search_field` VALUES (2132183869035868162, 'admin.permission', 'permissionCode', 'permission_code', '权限码', 'contains', 30, 1, 2, '2026-12-14 02:40:23', NULL, '2026-12-14 02:40:23', NULL, 1);
+INSERT INTO `search_field` VALUES (2132183869035868163, 'admin.permission', 'description', 'description', '描述', 'contains', 5, 1, 3, '2026-12-14 02:40:23', NULL, '2026-12-14 02:40:23', NULL, 1);
+INSERT INTO `search_field` VALUES (2132183916242759681, 'blog.article', 'title', 'title', '标题', 'contains', 30, 1, 1, '2026-12-14 02:40:34', NULL, '2026-12-14 02:40:34', NULL, 1);
+INSERT INTO `search_field` VALUES (2132183916242759682, 'blog.article', 'summary', 'summary', '摘要', 'contains', 15, 1, 2, '2026-12-14 02:40:34', NULL, '2026-12-14 02:40:34', NULL, 1);
+INSERT INTO `search_field` VALUES (2132183916242759683, 'blog.article', 'content', 'content', '正文', 'contains', 8, 0, 3, '2026-12-14 02:40:34', NULL, '2026-12-14 02:40:34', NULL, 1);
+INSERT INTO `search_field` VALUES (2136107797676429313, 'wiki.space', 'name', 'name', '空间名称', 'contains', 20, 1, 1, '2026-12-24 22:32:41', NULL, '2026-12-24 22:32:41', NULL, 1);
+INSERT INTO `search_field` VALUES (2136107797676429314, 'wiki.space', 'description', 'description', '描述', 'contains', 5, 1, 2, '2026-12-24 22:32:41', NULL, '2026-12-24 22:32:41', NULL, 1);
 INSERT INTO `search_field` VALUES (2200000000000000111, 'wiki.doc', 'title', 'title', '标题', 'contains', 30, 1, 1, '2026-11-28 23:28:30', 'system', '2026-11-28 23:28:30', 'system', 1);
 INSERT INTO `search_field` VALUES (2200000000000000112, 'wiki.doc', 'summary', 'summary', '摘要', 'contains', 15, 1, 2, '2026-11-28 23:28:30', 'system', '2026-11-28 23:28:30', 'system', 1);
 INSERT INTO `search_field` VALUES (2200000000000000113, 'wiki.doc', 'content', 'content', '正文', 'contains', 8, 0, 3, '2026-11-28 23:28:30', 'system', '2026-11-28 23:28:30', 'system', 1);
-INSERT INTO `search_field` VALUES (2200000000000000121, 'wiki.space', 'name', 'name', '空间名称', 'contains', 20, 1, 1, '2026-11-28 23:28:30', 'system', '2026-11-28 23:28:30', 'system', 1);
-INSERT INTO `search_field` VALUES (2200000000000000122, 'wiki.space', 'description', 'description', '描述', 'contains', 5, 0, 2, '2026-11-28 23:28:30', 'system', '2026-11-28 23:28:30', 'system', 1);
-INSERT INTO `search_field` VALUES (2200000000000000211, 'blog.article', 'title', 'title', '标题', 'contains', 30, 1, 1, '2026-11-28 23:28:30', 'system', '2026-11-28 23:28:30', 'system', 1);
-INSERT INTO `search_field` VALUES (2200000000000000212, 'blog.article', 'summary', 'summary', '摘要', 'contains', 15, 1, 2, '2026-11-28 23:28:30', 'system', '2026-11-28 23:28:30', 'system', 1);
-INSERT INTO `search_field` VALUES (2200000000000000213, 'blog.article', 'content', 'content', '正文', 'contains', 8, 0, 3, '2026-11-28 23:28:30', 'system', '2026-11-28 23:28:30', 'system', 1);
 INSERT INTO `search_field` VALUES (2200000000000000221, 'blog.tag', 'name', 'name', '标签名', 'contains', 20, 1, 1, '2026-11-28 23:28:30', 'system', '2026-11-28 23:28:30', 'system', 1);
 INSERT INTO `search_field` VALUES (2200000000000000231, 'blog.category', 'name', 'name', '分类名', 'contains', 20, 1, 1, '2026-11-28 23:28:30', 'system', '2026-11-28 23:28:30', 'system', 1);
 
