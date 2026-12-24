@@ -52,7 +52,13 @@ public class SentinelFlowRuleController {
 		}
 		try {
 			// 只读客户端，不回写仓库（saveAll 是全局清空语义，会误删其他应用的规则）
-			return Result.success(sentinelApiClient.fetchFlowRuleOfMachine(app, ip, port));
+			List<FlowRuleEntity> rules = sentinelApiClient.fetchFlowRuleOfMachine(app, ip, port);
+			if (rules == null || rules.isEmpty()) {
+				// 客户端为空：可能是机器 IP/端口漂移后未补推，重绑并补推后重取
+				persistence.restoreToMachine(app, ip, port);
+				rules = sentinelApiClient.fetchFlowRuleOfMachine(app, ip, port);
+			}
+			return Result.success(rules);
 		}
 		catch (Throwable t) {
 			return Result.fail(t.getMessage());

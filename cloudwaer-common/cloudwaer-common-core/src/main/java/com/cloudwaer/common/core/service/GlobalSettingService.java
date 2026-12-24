@@ -86,6 +86,8 @@ public class GlobalSettingService {
 
 	public static final String KEY_PROXY_NON_PROXY_HOSTS = "proxy.non-proxy-hosts";
 
+	public static final String KEY_DASHBOARD_LAYOUT = "dashboard.layout";
+
 	private final AtomicReference<Map<String, String>> snapshot = new AtomicReference<>(Collections.emptyMap());
 
 	@Autowired(required = false)

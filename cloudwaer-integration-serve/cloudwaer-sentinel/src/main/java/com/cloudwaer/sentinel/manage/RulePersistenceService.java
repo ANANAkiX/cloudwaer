@@ -139,27 +139,76 @@ public class RulePersistenceService {
 			return;
 		}
 		pushedMachines.add(key);
+		restoreToMachine(app, ip, port);
+	}
+
+	/**
+	 * 把应用级规则重绑到当前机器并推送。
+	 * <p>
+	 * 规则持久化时绑定了当时的 ip:port；机器 IP 漂移（DHCP）或传输端口自增后，
+	 * 按机器匹配会找不到规则导致补推为空——这里统一重绑自愈（心跳与空列表查询共用）。
+	 */
+	public void restoreToMachine(String app, String ip, int port) {
 		try {
-			MachineInfo machine = MachineInfo.of(app, ip, port);
-			List<FlowRuleEntity> flows = flowRepository.findAllByMachine(machine);
+			boolean rebound = false;
+
+			List<FlowRuleEntity> flows = flowRepository.findAllByApp(app);
+			for (FlowRuleEntity e : flows) {
+				if (!ip.equals(e.getIp()) || !Integer.valueOf(port).equals(e.getPort())) {
+					e.setIp(ip);
+					e.setPort(port);
+					flowRepository.save(e);
+					rebound = true;
+				}
+			}
+			if (rebound) {
+				persistFlow(app);
+			}
 			if (!flows.isEmpty()) {
 				sentinelApiClient.setFlowRuleOfMachineAsync(app, ip, port, flows);
 			}
-			List<DegradeRuleEntity> degrades = degradeRepository.findAllByMachine(machine);
+
+			List<DegradeRuleEntity> degrades = degradeRepository.findAllByApp(app);
+			boolean dRebound = false;
+			for (DegradeRuleEntity e : degrades) {
+				if (!ip.equals(e.getIp()) || !Integer.valueOf(port).equals(e.getPort())) {
+					e.setIp(ip);
+					e.setPort(port);
+					degradeRepository.save(e);
+					dRebound = true;
+				}
+			}
+			if (dRebound) {
+				persistDegrade(app);
+			}
 			if (!degrades.isEmpty()) {
 				sentinelApiClient.setDegradeRuleOfMachine(app, ip, port, degrades);
 			}
-			List<ParamFlowRuleEntity> hotspots = hotspotRepository.findAllByMachine(machine);
+
+			List<ParamFlowRuleEntity> hotspots = hotspotRepository.findAllByApp(app);
+			boolean hRebound = false;
+			for (ParamFlowRuleEntity e : hotspots) {
+				if (!ip.equals(e.getIp()) || !Integer.valueOf(port).equals(e.getPort())) {
+					e.setIp(ip);
+					e.setPort(port);
+					hotspotRepository.save(e);
+					hRebound = true;
+				}
+			}
+			if (hRebound) {
+				persistHotspot(app);
+			}
 			if (!hotspots.isEmpty()) {
 				sentinelApiClient.setParamFlowRuleOfMachine(app, ip, port, hotspots);
 			}
+
 			if (!flows.isEmpty() || !degrades.isEmpty() || !hotspots.isEmpty()) {
-				logger.info("机器上线补推规则: app={}, machine={}:{}, flow={}, degrade={}, hotspot={}", app, ip, port,
-						flows.size(), degrades.size(), hotspots.size());
+				logger.info("机器规则重绑并补推: app={}, machine={}:{}, flow={}, degrade={}, hotspot={}, rebound={}", app, ip,
+						port, flows.size(), degrades.size(), hotspots.size(), rebound);
 			}
 		}
 		catch (Exception e) {
-			logger.warn("机器上线补推规则失败: {} -> {}", key, e.getMessage());
+			logger.warn("机器规则补推失败: {}:{} -> {}", ip, port, e.getMessage());
 		}
 	}
 
