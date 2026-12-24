@@ -1,6 +1,7 @@
 package com.cloudwaer.admin.serve.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloudwaer.admin.serve.dto.SettingItemDTO;
 import com.cloudwaer.admin.serve.dto.SettingSaveItem;
 import com.cloudwaer.admin.serve.entity.SysOauthProvider;
@@ -92,7 +93,10 @@ public class SysSettingService {
 			new SettingKeyMeta("proxy.non-proxy-hosts", "system", "STRING", "不走代理的主机（| 分隔，支持 * 通配）",
 					"cloudwaer.proxy.non-proxy-hosts", "localhost|127.0.0.1|::1", true),
 			new SettingKeyMeta("upload.max-size", "system", "INT", "单文件上传大小限制（MB）", null, null, false),
-			new SettingKeyMeta("upload.allowed-types", "system", "STRING", "允许上传的文件类型（逗号分隔）", null, null, false));
+			new SettingKeyMeta("upload.allowed-types", "system", "STRING", "允许上传的文件类型（逗号分隔）", null, null, false),
+			// ---- 首页数据大屏 ----
+			new SettingKeyMeta("dashboard.layout", "system", "JSON", "首页数据大屏默认布局（JSON；NULL=代码默认，大屏保存布局后写入）", null, null,
+					true));
 
 	@Autowired
 	private SysSettingMapper settingMapper;
@@ -163,8 +167,9 @@ public class SysSettingService {
 			}
 			SysSetting existing = dbMap.get(key);
 			if (existing != null) {
-				existing.setSettingValue(value);
-				settingMapper.updateById(existing);
+				// UpdateWrapper 显式 set：value 为 null（清空覆盖）时 updateById 会跳过 null 字段
+				settingMapper.update(null, new LambdaUpdateWrapper<SysSetting>().eq(SysSetting::getId, existing.getId())
+					.set(SysSetting::getSettingValue, value));
 			}
 			else {
 				SettingKeyMeta meta = findMeta(key);
@@ -192,8 +197,9 @@ public class SysSettingService {
 		for (String key : keys) {
 			SysSetting existing = dbMap.get(key == null ? null : key.trim());
 			if (existing != null) {
-				existing.setSettingValue(null);
-				settingMapper.updateById(existing);
+				// 显式 set(null)：updateById 默认跳过 null 字段，清不掉已保存值
+				settingMapper.update(null, new LambdaUpdateWrapper<SysSetting>().eq(SysSetting::getId, existing.getId())
+					.set(SysSetting::getSettingValue, null));
 			}
 		}
 		log.info("全局设置已恢复默认（未发布）: keys={}", keys);
@@ -208,8 +214,11 @@ public class SysSettingService {
 		Map<String, String> values = new HashMap<>();
 		for (SysSetting row : settingMapper.selectList(new LambdaQueryWrapper<>())) {
 			if (!Objects.equals(row.getSettingValue(), row.getPublishedValue())) {
+				// 内存实体改值供下方 values 收集；落库必须 UpdateWrapper 显式 set(null)，
+				// 否则 updateById 跳过 null 字段，清空类变更（如恢复默认）永远停在待发布
 				row.setPublishedValue(row.getSettingValue());
-				settingMapper.updateById(row);
+				settingMapper.update(null, new LambdaUpdateWrapper<SysSetting>().eq(SysSetting::getId, row.getId())
+					.set(SysSetting::getPublishedValue, row.getSettingValue()));
 			}
 			if (StringUtils.hasText(row.getPublishedValue())) {
 				values.put(row.getSettingKey(), row.getPublishedValue());
@@ -255,6 +264,73 @@ public class SysSettingService {
 		boolean ok = globalSettingService.publish(values);
 		log.info("检测到设置快照缺失，已自动重建: keys={}, redisWritten={}", values.size(), ok);
 		return true;
+	}
+
+	/**
+	 * 保存并立即发布单个设置键：setting_value 与 published_value 同步写入，快照热更新广播。
+	 *
+	 * <p>
+	 * 仅影响本键，不冲掉其他键的待发布草稿（与「发布设置」全量语义不同）。 用于大屏布局这类「保存即生效」的场景。
+	 * </p>
+	 */
+	public void saveAndPublish(String key, String value) {
+		String normalizedKey = key == null ? null : key.trim();
+		if (!StringUtils.hasText(normalizedKey) || normalizedKey.length() > MAX_KEY_LENGTH) {
+			throw new BusinessException("配置键不合法");
+		}
+		String normalized = normalizeValue(value);
+		if (normalized != null && normalized.length() > MAX_VALUE_LENGTH) {
+			throw new BusinessException("配置值过长: " + normalizedKey);
+		}
+		SettingKeyMeta known = findMeta(normalizedKey);
+		if (known != null && !known.implemented) {
+			throw new BusinessException("该配置暂未完成: " + normalizedKey);
+		}
+		SysSetting existing = loadDbMap().get(normalizedKey);
+		if (existing != null) {
+			existing.setSettingValue(normalized);
+			existing.setPublishedValue(normalized);
+			settingMapper.updateById(existing);
+		}
+		else {
+			SysSetting row = new SysSetting();
+			row.setSettingKey(normalizedKey);
+			row.setSettingValue(normalized);
+			row.setPublishedValue(normalized);
+			row.setValueType(known != null ? known.valueType : "STRING");
+			row.setGroupKey(known != null ? known.groupKey : "system");
+			row.setRemark(known != null ? known.remark : null);
+			settingMapper.insert(row);
+		}
+		healSnapshotIfMissing();
+		Map<String, String> snapshot = new HashMap<>(globalSettingService.currentSnapshot());
+		snapshot.put(normalizedKey, normalized);
+		globalSettingService.publish(snapshot);
+		log.info("全局设置已保存并立即发布: key={}", normalizedKey);
+	}
+
+	/**
+	 * 恢复单键默认并立即发布：清空该键草稿与已发布值，快照移除后回落 yml/代码兜底。
+	 */
+	public void resetAndPublish(String key) {
+		String normalizedKey = key == null ? null : key.trim();
+		if (!StringUtils.hasText(normalizedKey)) {
+			throw new BusinessException("配置键不能为空");
+		}
+		SysSetting existing = loadDbMap().get(normalizedKey);
+		if (existing != null) {
+			// 必须用 UpdateWrapper 显式 set(null)：updateById 会跳过 null 字段（FieldStrategy
+			// NOT_NULL）
+			settingMapper.update(null,
+					new LambdaUpdateWrapper<SysSetting>().eq(SysSetting::getId, existing.getId())
+						.set(SysSetting::getSettingValue, null)
+						.set(SysSetting::getPublishedValue, null));
+		}
+		healSnapshotIfMissing();
+		Map<String, String> snapshot = new HashMap<>(globalSettingService.currentSnapshot());
+		snapshot.remove(normalizedKey);
+		globalSettingService.publish(snapshot);
+		log.info("全局设置已恢复默认并立即发布: key={}", normalizedKey);
 	}
 
 	/**

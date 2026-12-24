@@ -4,6 +4,8 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.Cursor;
+import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
@@ -192,6 +194,32 @@ public class RedisUtil {
 		catch (Exception e) {
 			log.error("Redis hasKey failed: key={}", key, e);
 			return false;
+		}
+	}
+
+	/**
+	 * 按 pattern 统计 key 数量（SCAN 迭代，不阻塞 Redis）
+	 * @param pattern 通配模式，如 cloudwaer:jwt:token:*
+	 * @return 匹配的 key 数；Redis 不可用或异常返回 0
+	 */
+	public long countKeys(String pattern) {
+		if (pattern == null || !isAvailable()) {
+			return 0L;
+		}
+		try {
+			long count = 0L;
+			try (Cursor<String> cursor = stringRedisTemplate
+				.scan(ScanOptions.scanOptions().match(pattern).count(1000).build())) {
+				while (cursor.hasNext()) {
+					cursor.next();
+					count++;
+				}
+			}
+			return count;
+		}
+		catch (Exception e) {
+			log.error("Redis countKeys failed: pattern={}", pattern, e);
+			return 0L;
 		}
 	}
 
