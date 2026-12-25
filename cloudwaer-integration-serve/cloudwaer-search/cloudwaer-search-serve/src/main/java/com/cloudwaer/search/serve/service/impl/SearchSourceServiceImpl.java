@@ -33,7 +33,7 @@ import org.springframework.util.StringUtils;
 @RequiredArgsConstructor
 public class SearchSourceServiceImpl implements SearchSourceService {
 
-	private static final String CACHE_KEY = "cloudwaer:search:source:all";
+	private static final String CACHE_KEY = "cloudwaer:search:source:all:v2";
 
 	private final SearchSourceMapper searchSourceMapper;
 
@@ -76,6 +76,10 @@ public class SearchSourceServiceImpl implements SearchSourceService {
 		entity.setEngine(StringUtils.hasText(src.getEngine()) ? src.getEngine() : "like");
 		entity.setIndexName(src.getIndexName());
 		entity.setPermissionCode(src.getPermissionCode());
+		// configJson 由种子/运维维护，前端未传时不覆盖
+		if (StringUtils.hasText(src.getConfigJson())) {
+			entity.setConfigJson(src.getConfigJson());
+		}
 		if (entity.getId() == null) {
 			searchSourceMapper.insert(entity);
 		}
@@ -219,6 +223,7 @@ public class SearchSourceServiceImpl implements SearchSourceService {
 		dto.setEngine(s.getEngine());
 		dto.setIndexName(s.getIndexName());
 		dto.setPermissionCode(s.getPermissionCode());
+		dto.setConfigJson(s.getConfigJson());
 		return dto;
 	}
 

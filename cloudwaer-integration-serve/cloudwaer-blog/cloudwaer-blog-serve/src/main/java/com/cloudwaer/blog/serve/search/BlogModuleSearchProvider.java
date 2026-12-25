@@ -209,6 +209,80 @@ public class BlogModuleSearchProvider implements ModuleSearchProvider {
 		return hits;
 	}
 
+	/**
+	 * 导出全量命中（ES 同步用）：不按发布状态过滤（extra 携带 publishStatus，查询侧再过滤）。
+	 */
+	@Override
+	public List<SearchHitDTO> export(String sourceKey, int offset, int limit) {
+		int pageSize = Math.max(1, Math.min(limit, 1000));
+		int from = Math.max(0, offset);
+		if (SOURCE_ARTICLE.equals(sourceKey)) {
+			LambdaQueryWrapper<BlogArticle> wrapper = new LambdaQueryWrapper<>();
+			wrapper.orderByAsc(BlogArticle::getId).last("LIMIT " + pageSize + " OFFSET " + from);
+			List<SearchHitDTO> hits = new ArrayList<>();
+			for (BlogArticle article : blogArticleMapper.selectList(wrapper)) {
+				SearchHitDTO hit = new SearchHitDTO();
+				hit.setId(String.valueOf(article.getId()));
+				hit.setSourceKey(SOURCE_ARTICLE);
+				hit.setModule(MODULE);
+				hit.setSourceType("detail");
+				hit.setTitle(article.getTitle());
+				hit.setSnippet(StringUtils.hasText(article.getSummary()) ? article.getSummary() : article.getTitle());
+				hit.setRoute("/blog/articlemanagement");
+				hit.setScore(0.5);
+				Map<String, Object> extra = new LinkedHashMap<>();
+				extra.put("publishStatus", article.getPublishStatus());
+				extra.put("authorName", article.getAuthorName());
+				hit.setExtra(extra);
+				String body = article.getContent() == null ? "" : article.getContent();
+				hit.setContent(article.getTitle() + " " + (article.getSummary() == null ? "" : article.getSummary())
+						+ " " + (body.length() > 5000 ? body.substring(0, 5000) : body));
+				hits.add(hit);
+			}
+			return hits;
+		}
+		if (SOURCE_TAG.equals(sourceKey)) {
+			LambdaQueryWrapper<BlogTag> wrapper = new LambdaQueryWrapper<>();
+			wrapper.orderByAsc(BlogTag::getId).last("LIMIT " + pageSize + " OFFSET " + from);
+			List<SearchHitDTO> hits = new ArrayList<>();
+			for (BlogTag tag : blogTagMapper.selectList(wrapper)) {
+				SearchHitDTO hit = new SearchHitDTO();
+				hit.setId(String.valueOf(tag.getId()));
+				hit.setSourceKey(SOURCE_TAG);
+				hit.setModule(MODULE);
+				hit.setSourceType("list");
+				hit.setTitle(tag.getName());
+				hit.setSnippet(StringUtils.hasText(tag.getSlug()) ? tag.getSlug() : "标签");
+				hit.setRoute("/blog/tagmanagement");
+				hit.setScore(0.5);
+				hit.setContent(tag.getName() + " " + (tag.getSlug() == null ? "" : tag.getSlug()));
+				hits.add(hit);
+			}
+			return hits;
+		}
+		if (SOURCE_CATEGORY.equals(sourceKey)) {
+			LambdaQueryWrapper<BlogCategory> wrapper = new LambdaQueryWrapper<>();
+			wrapper.orderByAsc(BlogCategory::getId).last("LIMIT " + pageSize + " OFFSET " + from);
+			List<SearchHitDTO> hits = new ArrayList<>();
+			for (BlogCategory category : blogCategoryMapper.selectList(wrapper)) {
+				SearchHitDTO hit = new SearchHitDTO();
+				hit.setId(String.valueOf(category.getId()));
+				hit.setSourceKey(SOURCE_CATEGORY);
+				hit.setModule(MODULE);
+				hit.setSourceType("list");
+				hit.setTitle(category.getName());
+				hit.setSnippet(StringUtils.hasText(category.getDescription()) ? category.getDescription() : "分类");
+				hit.setRoute("/blog/categorymanagement");
+				hit.setScore(0.5);
+				hit.setContent(category.getName() + " "
+						+ (category.getDescription() == null ? "" : category.getDescription()));
+				hits.add(hit);
+			}
+			return hits;
+		}
+		return List.of();
+	}
+
 	private boolean hasAny(List<String> perms, String... codes) {
 		if (perms == null || perms.isEmpty()) {
 			return false;

@@ -205,6 +205,65 @@ public class WikiModuleSearchProvider implements ModuleSearchProvider {
 		return hits;
 	}
 
+	/**
+	 * 导出全量命中（ES 同步用）：不按可见性过滤（extra 携带 publicRead/authorId，查询侧再过滤）。
+	 */
+	@Override
+	public List<SearchHitDTO> export(String sourceKey, int offset, int limit) {
+		int pageSize = Math.max(1, Math.min(limit, 1000));
+		int from = Math.max(0, offset);
+		if (SOURCE_DOC.equals(sourceKey)) {
+			LambdaQueryWrapper<WikiDoc> wrapper = new LambdaQueryWrapper<>();
+			wrapper.orderByAsc(WikiDoc::getId).last("LIMIT " + pageSize + " OFFSET " + from);
+			List<SearchHitDTO> hits = new ArrayList<>();
+			for (WikiDoc doc : wikiDocMapper.selectList(wrapper)) {
+				SearchHitDTO hit = new SearchHitDTO();
+				hit.setId(String.valueOf(doc.getId()));
+				hit.setSourceKey(SOURCE_DOC);
+				hit.setModule(MODULE);
+				hit.setSourceType("detail");
+				hit.setTitle(doc.getTitle());
+				hit.setSnippet(StringUtils.hasText(doc.getSummary()) ? doc.getSummary() : doc.getTitle());
+				hit.setRoute("/wiki/docmanagement?spaceId=" + doc.getSpaceId() + "&docId=" + doc.getId());
+				hit.setScore(0.5);
+				Map<String, Object> extra = new LinkedHashMap<>();
+				extra.put("spaceId", doc.getSpaceId());
+				extra.put("authorId", doc.getAuthorId());
+				extra.put("authorName", doc.getAuthorName());
+				extra.put("publicRead", doc.getPublicRead());
+				hit.setExtra(extra);
+				String body = doc.getContent() == null ? "" : doc.getContent();
+				hit.setContent(doc.getTitle() + " " + (doc.getSummary() == null ? "" : doc.getSummary()) + " "
+						+ (body.length() > 5000 ? body.substring(0, 5000) : body));
+				hits.add(hit);
+			}
+			return hits;
+		}
+		if (SOURCE_SPACE.equals(sourceKey)) {
+			LambdaQueryWrapper<WikiSpace> wrapper = new LambdaQueryWrapper<>();
+			wrapper.orderByAsc(WikiSpace::getId).last("LIMIT " + pageSize + " OFFSET " + from);
+			List<SearchHitDTO> hits = new ArrayList<>();
+			for (WikiSpace space : wikiSpaceMapper.selectList(wrapper)) {
+				SearchHitDTO hit = new SearchHitDTO();
+				hit.setId(String.valueOf(space.getId()));
+				hit.setSourceKey(SOURCE_SPACE);
+				hit.setModule(MODULE);
+				hit.setSourceType("list");
+				hit.setTitle(space.getName());
+				hit.setSnippet(StringUtils.hasText(space.getDescription()) ? space.getDescription() : space.getSlug());
+				hit.setRoute("/wiki/spacemanagement");
+				hit.setScore(0.5);
+				Map<String, Object> extra = new LinkedHashMap<>();
+				extra.put("publicRead", space.getPublicRead());
+				hit.setExtra(extra);
+				hit.setContent(space.getName() + " " + (space.getDescription() == null ? "" : space.getDescription()));
+				hits.add(hit);
+			}
+			return hits;
+		}
+		return List.of();
+	}
+
 	private Long requestUserId() {
 		try {
 			return SecurityContextUtil.getCurrentUserId();

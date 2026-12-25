@@ -29,4 +29,41 @@ public class SearchProperties {
 	/** keyword 最大长度 */
 	private int maxKeywordLength = 64;
 
+	/** ES 配置（engine=es 的检索源） */
+	private Es es = new Es();
+
+	/** ES 同步任务配置 */
+	private Sync sync = new Sync();
+
+	@Data
+	public static class Es {
+
+		/** ES 节点地址 */
+		private String uris = "http://localhost:9200";
+
+		/** 全局检索索引名 */
+		private String index = "global_search";
+
+		/** 是否启用 ES 查询（false 时 engine=es 回退模块 fan-out） */
+		private boolean queryEnabled = true;
+
+	}
+
+	@Data
+	public static class Sync {
+
+		/** 是否启用定时同步 */
+		private boolean enabled = true;
+
+		/** 同步间隔毫秒（默认 5 分钟） */
+		private long intervalMs = 300000;
+
+		/** 单源单页导出条数 */
+		private int pageSize = 500;
+
+		/** 单源最大导出条数（防失控） */
+		private int maxDocsPerSource = 20000;
+
+	}
+
 }

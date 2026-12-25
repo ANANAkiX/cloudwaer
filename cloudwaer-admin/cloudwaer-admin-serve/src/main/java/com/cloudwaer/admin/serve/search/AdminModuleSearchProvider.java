@@ -160,6 +160,55 @@ public class AdminModuleSearchProvider implements ModuleSearchProvider {
 	}
 
 	/**
+	 * 导出全量权限命中（ES 同步用）：不按用户权限过滤，查询侧再做行级过滤。
+	 */
+	@Override
+	public List<SearchHitDTO> export(String sourceKey, int offset, int limit) {
+		if (!SOURCE_PERMISSION.equals(sourceKey)) {
+			return List.of();
+		}
+		LambdaQueryWrapper<Permission> wrapper = new LambdaQueryWrapper<>();
+		wrapper.isNotNull(Permission::getPermissionCode)
+			.orderByAsc(Permission::getId)
+			.last("LIMIT " + Math.max(1, limit) + " OFFSET " + Math.max(0, offset));
+		List<SearchHitDTO> hits = new ArrayList<>();
+		Map<Long, Permission> byId = loadParents(permissionMapper.selectList(wrapper));
+		for (Permission p : permissionMapper.selectList(wrapper)) {
+			if (p.getPermissionCode() == null) {
+				continue;
+			}
+			String route = resolveRoute(p, byId);
+			// 与 search() 一致：无法跳转的目录节点不导出，避免 ES 出现点不动的命中
+			if (!StringUtils.hasText(route)) {
+				continue;
+			}
+			SearchHitDTO hit = new SearchHitDTO();
+			hit.setId(String.valueOf(p.getId()));
+			hit.setSourceKey(SOURCE_PERMISSION);
+			hit.setModule(MODULE);
+			Integer type = p.getPermissionType();
+			hit.setSourceType(type != null && type == TYPE_PAGE ? "list" : "action");
+			hit.setTitle(p.getPermissionName());
+			String snippet = p.getPermissionCode();
+			if (StringUtils.hasText(p.getDescription())) {
+				snippet = snippet + " — " + p.getDescription();
+			}
+			hit.setSnippet(snippet);
+			hit.setRoute(route);
+			hit.setIcon(p.getIcon());
+			hit.setScore(0.5);
+			Map<String, Object> extra = new LinkedHashMap<>();
+			extra.put("permissionCode", p.getPermissionCode());
+			extra.put("permissionType", p.getPermissionType());
+			hit.setExtra(extra);
+			hit.setContent(p.getPermissionName() + " " + p.getPermissionCode() + " "
+					+ (p.getDescription() == null ? "" : p.getDescription()));
+			hits.add(hit);
+		}
+		return hits;
+	}
+
+	/**
 	 * 解析可跳转路由：自身 route_path → 沿父链找最近有路由的页面。 目录且无子路由时返回 null（不瞎跳菜单管理）。
 	 */
 	private String resolveRoute(Permission p, Map<Long, Permission> byId) {

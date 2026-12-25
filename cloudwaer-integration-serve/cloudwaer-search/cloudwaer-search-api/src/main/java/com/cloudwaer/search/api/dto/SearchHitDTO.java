@@ -44,4 +44,7 @@ public class SearchHitDTO implements Serializable {
 	/** 扩展字段 */
 	private Map<String, Object> extra;
 
+	/** 可检索正文（导出/ES 索引用，不参与前端展示） */
+	private String content;
+
 }

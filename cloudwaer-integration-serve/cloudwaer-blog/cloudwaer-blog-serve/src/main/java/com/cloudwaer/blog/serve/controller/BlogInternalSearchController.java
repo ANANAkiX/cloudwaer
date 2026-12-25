@@ -1,0 +1,47 @@
+package com.cloudwaer.blog.serve.controller;
+
+import com.cloudwaer.blog.serve.search.BlogModuleSearchProvider;
+import com.cloudwaer.common.core.annotation.PermissionCode;
+import com.cloudwaer.common.core.result.Result;
+import com.cloudwaer.search.api.dto.ExportRequestDTO;
+import com.cloudwaer.search.api.dto.ModuleSearchRequestDTO;
+import com.cloudwaer.search.api.dto.ModuleSearchResultDTO;
+import com.cloudwaer.search.api.dto.SearchHitDTO;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * blog 内部检索接口（供全局检索聚合与 ES 同步调用）。
+ *
+ * @author cloudwaer
+ */
+@RestController
+@RequestMapping("/blog/internal")
+@RequiredArgsConstructor
+@Tag(name = "Blog 内部检索", description = "仅全局检索服务调用")
+public class BlogInternalSearchController {
+
+	private final BlogModuleSearchProvider blogModuleSearchProvider;
+
+	@PostMapping("/search")
+	@PermissionCode(value = "blog:internal:search", enable = false)
+	@Operation(summary = "模块内检索", description = "X-Internal-Call 内部调用")
+	public Result<ModuleSearchResultDTO> search(@RequestBody ModuleSearchRequestDTO request) {
+		return Result.success(blogModuleSearchProvider.search(request));
+	}
+
+	@PostMapping("/search/export")
+	@PermissionCode(value = "blog:internal:search", enable = false)
+	@Operation(summary = "检索源全量导出", description = "X-Internal-Call 内部调用，ES 同步用")
+	public Result<List<SearchHitDTO>> export(@RequestBody ExportRequestDTO request) {
+		return Result
+			.success(blogModuleSearchProvider.export(request.getSourceKey(), request.getOffset(), request.getLimit()));
+	}
+
+}

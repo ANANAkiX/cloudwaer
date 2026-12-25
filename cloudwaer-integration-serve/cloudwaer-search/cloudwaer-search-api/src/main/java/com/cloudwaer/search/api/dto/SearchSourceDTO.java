@@ -41,6 +41,9 @@ public class SearchSourceDTO implements Serializable {
 
 	private String permissionCode;
 
+	/** 模块私有扩展 JSON（owner / feignPath 等） */
+	private String configJson;
+
 	private List<SearchFieldDTO> fields;
 
 }
