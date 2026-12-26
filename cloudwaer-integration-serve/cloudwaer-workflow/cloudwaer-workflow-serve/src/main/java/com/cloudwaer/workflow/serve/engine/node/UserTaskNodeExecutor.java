@@ -28,6 +28,9 @@ public class UserTaskNodeExecutor implements NodeExecutor {
 	@Autowired(required = false)
 	private EventPublisher eventPublisher;
 
+	@Autowired
+	private com.cloudwaer.workflow.serve.config.WorkflowJobSupport jobSupport;
+
 	@Override
 	public String getNodeType() {
 		return "user_task";
@@ -111,6 +114,10 @@ public class UserTaskNodeExecutor implements NodeExecutor {
 		}
 
 		taskMapper.insert(task);
+		// 到点自动置超时：登记一次性任务（调度中心不可用时由本地兜底扫描补漏）
+		if (task.getDueTime() != null) {
+			jobSupport.scheduleTaskTimeout(taskId, task.getDueTime());
+		}
 		if (eventPublisher != null) {
 			// payload = 通知目标：处理人优先，否则候选用户（不是操作者）
 			String notifyTarget = assignee != null && !assignee.isBlank() ? assignee : candidateUsers;

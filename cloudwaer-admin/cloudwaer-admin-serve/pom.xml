@@ -68,6 +68,11 @@
             <groupId>com.cloudwaer</groupId>
             <artifactId>cloudwaer-common-redis</artifactId>
         </dependency>
+        <!-- 定时任务执行器 + 本地兜底（XXL-JOB） -->
+        <dependency>
+            <groupId>com.cloudwaer</groupId>
+            <artifactId>cloudwaer-common-job</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.cloudwaer</groupId>
             <artifactId>cloudwaer-common-ws</artifactId>
@@ -96,6 +101,11 @@
         <dependency>
             <groupId>com.alibaba.cloud</groupId>
             <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>
+        </dependency>
+        <!-- Feign 按服务名调用需要 LoadBalancer（AdminFeignClient 等） -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-loadbalancer</artifactId>
         </dependency>
         <!-- MySQL -->
         <dependency>

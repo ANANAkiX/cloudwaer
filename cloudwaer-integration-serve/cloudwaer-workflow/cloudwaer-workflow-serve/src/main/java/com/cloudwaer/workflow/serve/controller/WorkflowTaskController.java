@@ -32,6 +32,13 @@ public class WorkflowTaskController {
 		return Result.success(taskService.listTodo(pageDTO));
 	}
 
+	@GetMapping("/timeout")
+	@PermissionCode("workflow:task:todo")
+	@Operation(summary = "已超时任务")
+	public Result<PageResult<WorkflowTaskDTO>> timeout(PageDTO pageDTO) {
+		return Result.success(taskService.listTimeout(pageDTO));
+	}
+
 	@GetMapping("/done")
 	@PermissionCode("workflow:task:done")
 	@Operation(summary = "已办任务")

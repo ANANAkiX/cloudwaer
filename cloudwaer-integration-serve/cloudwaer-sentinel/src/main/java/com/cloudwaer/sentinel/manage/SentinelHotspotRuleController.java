@@ -126,7 +126,7 @@ public class SentinelHotspotRuleController {
 		}
 		try {
 			repository.delete(id);
-			persistence.persistHotspot(old.getApp());
+			persistence.persistHotspotAfterDelete(old.getApp());
 			publishRules(old.getApp(), old.getIp(), old.getPort());
 			return Result.success(id);
 		}

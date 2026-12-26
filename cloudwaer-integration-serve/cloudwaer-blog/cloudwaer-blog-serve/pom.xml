@@ -73,6 +73,11 @@
             <groupId>com.cloudwaer</groupId>
             <artifactId>cloudwaer-common-mq</artifactId>
         </dependency>
+        <!-- 定时任务执行器（XXL-JOB）：配置 cloudwaer.job.admin-addresses 后启用 -->
+        <dependency>
+            <groupId>com.cloudwaer</groupId>
+            <artifactId>cloudwaer-common-job</artifactId>
+        </dependency>
         <!-- 站内信发送（Feign → admin） -->
         <dependency>
             <groupId>com.cloudwaer</groupId>

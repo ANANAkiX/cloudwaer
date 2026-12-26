@@ -40,3 +40,8 @@ management:
 feign:
   sentinel:
     enabled: true
+
+# 定时任务执行器端口（XXL-JOB）：与业务端口 5006 独立
+cloudwaer:
+  job:
+    port: 6003

@@ -59,6 +59,11 @@
             <groupId>com.cloudwaer</groupId>
             <artifactId>cloudwaer-common-redis</artifactId>
         </dependency>
+        <!-- 定时任务执行器（XXL-JOB）：配置 cloudwaer.job.admin-addresses 后启用 -->
+        <dependency>
+            <groupId>com.cloudwaer</groupId>
+            <artifactId>cloudwaer-common-job</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>

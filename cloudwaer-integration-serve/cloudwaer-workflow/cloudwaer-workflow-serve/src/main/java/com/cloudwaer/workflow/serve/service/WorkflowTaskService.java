@@ -14,6 +14,11 @@ public interface WorkflowTaskService {
 
 	PageResult<WorkflowTaskDTO> listDone(PageDTO pageDTO);
 
+	/**
+	 * 已超时的待办（与「待办/已办」并列的独立视图）
+	 */
+	PageResult<WorkflowTaskDTO> listTimeout(PageDTO pageDTO);
+
 	PageResult<WorkflowTaskDTO> listByInstance(String instanceId);
 
 	boolean claim(String taskId);

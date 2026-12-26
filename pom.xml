@@ -40,6 +40,8 @@
         <jwt.version>0.12.3</jwt.version>
         <springdoc.version>2.3.0</springdoc.version>
         <swagger.core>2.2.19</swagger.core>
+        <!-- XXL-JOB 3.x 起要求 JDK17 + Spring Boot 3（2.4.x 及以下为 javax 时代，勿降级） -->
+        <xxl-job.version>3.1.0</xxl-job.version>
 
         <spring-javaformat.version>0.0.47</spring-javaformat.version>
 
@@ -117,6 +119,12 @@
                 <artifactId>spring-boot-devtools</artifactId>
                 <version>${spring-boot.version}</version>
                 <optional>true</optional>
+            </dependency>
+            <!-- XXL-JOB 执行器内核（各 serve 任务调度） -->
+            <dependency>
+                <groupId>com.xuxueli</groupId>
+                <artifactId>xxl-job-core</artifactId>
+                <version>${xxl-job.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

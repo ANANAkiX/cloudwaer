@@ -51,7 +51,7 @@ public class IdempotenceService {
 		if (expression == null || expression.isBlank()) {
 			body = defaultKeyBody(method, args);
 		}
-		else if (expression.contains("#{")) {
+		else if (expression.contains("#")) {
 			body = evaluate(expression, method, args);
 		}
 		else {
@@ -133,7 +133,10 @@ public class IdempotenceService {
 				}
 			}
 			context.setVariable("auth", resolveAuth());
-			Object value = parser.parseExpression(expression, ParserContext.TEMPLATE_EXPRESSION).getValue(context);
+			// #{...} 走模板解析；裸 #xxx 表达式按标准 SpEL 解析
+			Object value = expression.contains("#{")
+					? parser.parseExpression(expression, ParserContext.TEMPLATE_EXPRESSION).getValue(context)
+					: parser.parseExpression(expression).getValue(context);
 			return value == null ? null : String.valueOf(value);
 		}
 		catch (Exception e) {

@@ -7,8 +7,10 @@ import com.cloudwaer.common.core.dto.PageDTO;
 import com.cloudwaer.common.core.dto.PageResult;
 import com.cloudwaer.common.core.exception.BusinessException;
 import com.cloudwaer.workflow.api.dto.*;
+import com.cloudwaer.workflow.api.enums.TaskStatus;
 import com.cloudwaer.workflow.serve.entity.*;
 import com.cloudwaer.workflow.serve.mapper.*;
+import com.cloudwaer.workflow.serve.config.WorkflowJobSupport;
 import com.cloudwaer.workflow.serve.service.WorkflowDefService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -36,6 +38,9 @@ public class WorkflowDefServiceImpl implements WorkflowDefService {
 	private WfEdgeMapper edgeMapper;
 
 	@Autowired
+	private WfTaskMapper taskMapper;
+
+	@Autowired
 	private ObjectMapper objectMapper;
 
 	private static final int STATUS_DRAFT = 0;
@@ -45,6 +50,9 @@ public class WorkflowDefServiceImpl implements WorkflowDefService {
 	private static final int STATUS_ARCHIVED = 2;
 
 	private static final int STATUS_OFFLINE = 3;
+
+	@Autowired
+	private WorkflowJobSupport jobSupport;
 
 	@Override
 	@Transactional(rollbackFor = Exception.class)
@@ -84,6 +92,9 @@ public class WorkflowDefServiceImpl implements WorkflowDefService {
 		def.setDslJson(buildDslJson(dto));
 		def.setFormId(dto.getFormId());
 		def.setFormKey(dto.getFormKey());
+		if (dto.getEndTime() != null && dto.getEndTime().isBefore(java.time.LocalDateTime.now())) {
+			throw new BusinessException("流程到期时间不能早于当前时间");
+		}
 		def.setEndTime(dto.getEndTime());
 		def.setRemark(dto.getRemark());
 		defMapper.updateById(def);
@@ -174,6 +185,29 @@ public class WorkflowDefServiceImpl implements WorkflowDefService {
 	}
 
 	@Override
+	public PageResult<WorkflowDefDTO> listStartable(PageDTO pageDTO, String category, String keyword) {
+		Page<WfDefinition> page = new Page<>(pageDTO.getCurrent(), pageDTO.getSize());
+		String cat = (category == null || category.isBlank() || "all".equals(category)) ? null : category.trim();
+		String kw = (keyword == null || keyword.isBlank()) ? null : keyword.trim();
+		IPage<WfDefinition> result = defMapper.selectPublishedRepresentatives(page, cat, kw);
+		List<WorkflowDefDTO> records = result.getRecords().stream().map(def -> {
+			WorkflowDefDTO dto = new WorkflowDefDTO();
+			dto.setId(def.getId());
+			dto.setDefKey(def.getDefKey());
+			dto.setDefName(def.getDefName());
+			dto.setCategory(def.getCategory());
+			dto.setVersion(def.getVersion());
+			dto.setDefStatus(def.getDefStatus());
+			dto.setFormId(def.getFormId());
+			dto.setFormKey(def.getFormKey());
+			dto.setRemark(def.getRemark());
+			dto.setUpdateTime(def.getUpdateTime());
+			return dto;
+		}).toList();
+		return new PageResult<>(records, result.getTotal(), result.getCurrent(), result.getSize());
+	}
+
+	@Override
 	public List<WorkflowDefDTO> listVersions(String defKey) {
 		List<WfDefinition> list = defMapper
 			.selectList(new LambdaQueryWrapper<WfDefinition>().eq(WfDefinition::getDefKey, defKey)
@@ -192,15 +226,29 @@ public class WorkflowDefServiceImpl implements WorkflowDefService {
 		if (def == null) {
 			throw new BusinessException("流程定义不存在");
 		}
-		// 归档同 Key 其它已发布版本
+		// 归档同 Key 其它已发布版本（被归档版本的到期任务同步停用，避免残留空跑）
+		List<WfDefinition> archiving = defMapper
+			.selectList(new LambdaQueryWrapper<WfDefinition>().eq(WfDefinition::getDefKey, def.getDefKey())
+				.eq(WfDefinition::getDefStatus, STATUS_PUBLISHED)
+				.ne(WfDefinition::getId, id));
 		defMapper.update(null,
 				new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<WfDefinition>()
 					.set(WfDefinition::getDefStatus, STATUS_ARCHIVED)
 					.eq(WfDefinition::getDefKey, def.getDefKey())
 					.eq(WfDefinition::getDefStatus, STATUS_PUBLISHED)
 					.ne(WfDefinition::getId, id));
+		for (WfDefinition old : archiving) {
+			jobSupport.cancelDefExpire(old.getId());
+		}
+		if (def.getEndTime() != null && def.getEndTime().isBefore(java.time.LocalDateTime.now())) {
+			throw new BusinessException("流程到期时间已过，请先修改到期时间再发布");
+		}
 		def.setDefStatus(STATUS_PUBLISHED);
 		defMapper.updateById(def);
+		// 到期自动下线：登记一次性任务（不动已申请实例）
+		if (def.getEndTime() != null) {
+			jobSupport.scheduleDefExpire(def.getId(), def.getEndTime());
+		}
 		return true;
 	}
 
@@ -216,6 +264,8 @@ public class WorkflowDefServiceImpl implements WorkflowDefService {
 		}
 		def.setDefStatus(STATUS_OFFLINE);
 		defMapper.updateById(def);
+		// 下线后不再自动到期，停用到期一次性任务
+		jobSupport.cancelDefExpire(id);
 		return true;
 	}
 
@@ -232,6 +282,13 @@ public class WorkflowDefServiceImpl implements WorkflowDefService {
 		nodeMapper.delete(new LambdaQueryWrapper<WfNode>().eq(WfNode::getDefId, id));
 		edgeMapper.delete(new LambdaQueryWrapper<WfEdge>().eq(WfEdge::getDefId, id));
 		defMapper.deleteById(id);
+		// 定义已不存在：到期任务与其残留待办的超时任务一并停用，避免遗留空跑
+		jobSupport.cancelDefExpire(id);
+		List<WfTask> openTasks = taskMapper.selectList(new LambdaQueryWrapper<WfTask>().eq(WfTask::getDefId, id)
+			.in(WfTask::getTaskStatus, TaskStatus.PENDING.getCode(), TaskStatus.CLAIMED.getCode()));
+		for (WfTask task : openTasks) {
+			jobSupport.cancelTaskTimeout(task.getTaskId());
+		}
 		return true;
 	}
 

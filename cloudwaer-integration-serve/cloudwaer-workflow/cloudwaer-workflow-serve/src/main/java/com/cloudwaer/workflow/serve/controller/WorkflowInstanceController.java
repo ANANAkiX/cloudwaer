@@ -6,14 +6,15 @@ import com.cloudwaer.common.core.dto.PageResult;
 import com.cloudwaer.common.core.result.Result;
 import com.cloudwaer.common.idempotence.annotation.Idempotent;
 import com.cloudwaer.workflow.api.dto.ProcessStartDTO;
+import com.cloudwaer.workflow.api.dto.WorkflowHistoryDTO;
 import com.cloudwaer.workflow.api.dto.WorkflowInstanceDTO;
+import com.cloudwaer.workflow.serve.service.InstanceNodeFormService;
 import com.cloudwaer.workflow.serve.service.WorkflowInstanceService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
-import com.cloudwaer.workflow.api.dto.WorkflowHistoryDTO;
 
 /**
  * 流程实例控制器
@@ -27,7 +28,7 @@ public class WorkflowInstanceController {
 	private WorkflowInstanceService instanceService;
 
 	@Autowired
-	private com.cloudwaer.workflow.serve.service.InstanceNodeFormService instanceNodeFormService;
+	private InstanceNodeFormService instanceNodeFormService;
 
 	@PostMapping("/start")
 	@PermissionCode("workflow:instance:start")

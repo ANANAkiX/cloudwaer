@@ -19,6 +19,9 @@ public interface WorkflowDefService {
 
 	PageResult<WorkflowDefDTO> list(PageDTO pageDTO, String category, String keyword);
 
+	/** 可申请流程（仅已发布，每个 defKey 一行，不含 DSL） */
+	PageResult<WorkflowDefDTO> listStartable(PageDTO pageDTO, String category, String keyword);
+
 	List<WorkflowDefDTO> listVersions(String defKey);
 
 	boolean publish(Long id);

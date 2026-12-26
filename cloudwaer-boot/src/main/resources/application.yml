@@ -155,6 +155,12 @@ cloudwaer:
     host: ""
     port: 0
     non-proxy-hosts: "localhost|127.0.0.1|::1"
+  # 定时任务（XXL-JOB 执行器，见 cloudwaer-common-job）：
+  # 单体 boot 只做适配保留，这里刻意不配 cloudwaer.job.admin-addresses —— 不注册执行器，
+  # 各任务类的 @Scheduled 兜底入口照常生效。微服务模式下在 Nacos 给目标 serve 补：
+  #   cloudwaer.job.admin-addresses: http://127.0.0.1:8082/xxl-job-admin
+  #   cloudwaer.job.port: 6001   # 按服务分配，勿用 9999（网关占用）
+  # 配了地址后同名任务的 @Scheduled 入口会自动跳过，改由调度中心触发。
 
 
 mybatis-plus:

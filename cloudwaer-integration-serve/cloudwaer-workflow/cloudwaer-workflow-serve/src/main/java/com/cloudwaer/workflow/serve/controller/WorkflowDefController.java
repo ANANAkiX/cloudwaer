@@ -36,6 +36,14 @@ public class WorkflowDefController {
 		return Result.success(defService.list(pageDTO, category, keyword));
 	}
 
+	@GetMapping("/startable")
+	@PermissionCode("workflow:instance:start")
+	@Operation(summary = "可申请流程列表", description = "仅返回已发布流程，供流程申请页使用，不含 DSL")
+	public Result<PageResult<WorkflowDefDTO>> startable(PageDTO pageDTO,
+			@RequestParam(required = false) String category, @RequestParam(required = false) String keyword) {
+		return Result.success(defService.listStartable(pageDTO, category, keyword));
+	}
+
 	@GetMapping("/detail")
 	@PermissionCode("workflow:def:detail")
 	@Operation(summary = "流程定义详情")

@@ -59,15 +59,28 @@ public class RulePersistenceService {
 	// ===== 变更持久化（管理 API 调用） =====
 
 	public void persistFlow(String app) {
-		persist("flow", app, flowRepository.findAllByApp(app));
+		persist("flow", app, flowRepository.findAllByApp(app), false);
 	}
 
 	public void persistDegrade(String app) {
-		persist("degrade", app, degradeRepository.findAllByApp(app));
+		persist("degrade", app, degradeRepository.findAllByApp(app), false);
 	}
 
 	public void persistHotspot(String app) {
-		persist("hotspot", app, hotspotRepository.findAllByApp(app));
+		persist("hotspot", app, hotspotRepository.findAllByApp(app), false);
+	}
+
+	/** 删除最后一条规则时允许把配置清空（防误清保护只对非删除路径生效） */
+	public void persistFlowAfterDelete(String app) {
+		persist("flow", app, flowRepository.findAllByApp(app), true);
+	}
+
+	public void persistDegradeAfterDelete(String app) {
+		persist("degrade", app, degradeRepository.findAllByApp(app), true);
+	}
+
+	public void persistHotspotAfterDelete(String app) {
+		persist("hotspot", app, hotspotRepository.findAllByApp(app), true);
 	}
 
 	// ===== 启动回放（在 Tomcat 接受请求前完成，避免心跳抢跑） =====
@@ -218,13 +231,22 @@ public class RulePersistenceService {
 		return "sentinel-rules-" + type + "-" + app;
 	}
 
-	private void persist(String type, String app, List<?> rules) {
+	private void persist(String type, String app, List<?> rules, boolean allowEmpty) {
 		if (nacosConfigManager == null) {
 			logger.warn("NacosConfigManager 不可用，规则未持久化: type={}, app={}", type, app);
 			return;
 		}
 		try {
-			String json = objectMapper.writeValueAsString(rules == null ? new ArrayList<>() : rules);
+			boolean empty = rules == null || rules.isEmpty();
+			if (empty && !allowEmpty) {
+				// 防误清：仓库为空但 Nacos 已有数据时拒绝覆盖（多实例/回放不全时的保护）
+				String existing = nacosConfigManager.getConfigService().getConfig(dataId(type, app), GROUP, 3000);
+				if (existing != null && !existing.isBlank() && !existing.trim().equals("[]")) {
+					logger.warn("跳过空规则持久化（保护已有配置）: type={}, app={}", type, app);
+					return;
+				}
+			}
+			String json = objectMapper.writeValueAsString(empty ? new ArrayList<>() : rules);
 			boolean ok = nacosConfigManager.getConfigService().publishConfig(dataId(type, app), GROUP, json);
 			updateIndex(type + ":" + app);
 			logger.info("规则持久化到 Nacos: type={}, app={}, count={}, ok={}", type, app, rules == null ? 0 : rules.size(),

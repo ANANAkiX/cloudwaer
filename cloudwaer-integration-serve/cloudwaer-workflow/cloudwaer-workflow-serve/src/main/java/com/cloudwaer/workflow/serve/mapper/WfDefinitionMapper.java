@@ -44,4 +44,28 @@ public interface WfDefinitionMapper extends BaseMapper<WfDefinition> {
 	IPage<WfDefinition> selectRepresentatives(Page<WfDefinition> page, @Param("category") String category,
 			@Param("keyword") String keyword);
 
+	/**
+	 * 可申请流程查询：仅已发布（def_status = 1），每个 defKey 取最高版本，供流程申请页使用。 注意：裸 SQL
+	 * 需自行过滤逻辑删除（status=1），否则绕过 @TableLogic 注入。
+	 */
+	@Select("""
+			SELECT * FROM wf_definition d
+			WHERE d.status = 1
+			  AND d.def_status = 1
+			  AND d.id IN (
+			    SELECT t.id FROM (
+			      SELECT id, ROW_NUMBER() OVER (PARTITION BY def_key ORDER BY version DESC) AS rn
+			      FROM wf_definition
+			      WHERE status = 1 AND def_status = 1
+			    ) t
+			    WHERE t.rn = 1
+			  )
+			  AND (#{category} IS NULL OR d.category = #{category})
+			  AND (#{keyword} IS NULL OR d.def_key LIKE CONCAT('%', #{keyword}, '%')
+			       OR d.def_name LIKE CONCAT('%', #{keyword}, '%'))
+			ORDER BY d.update_time DESC
+			""")
+	IPage<WfDefinition> selectPublishedRepresentatives(Page<WfDefinition> page, @Param("category") String category,
+			@Param("keyword") String keyword);
+
 }

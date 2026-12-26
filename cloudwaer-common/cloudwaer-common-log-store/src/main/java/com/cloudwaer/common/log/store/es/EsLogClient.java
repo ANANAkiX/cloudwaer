@@ -18,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Date;
 import java.util.List;
 
 /**
@@ -248,6 +249,29 @@ public class EsLogClient {
 
 	private static String nullToEmpty(String s) {
 		return s == null ? "" : s;
+	}
+
+	/**
+	 * 删除早于指定时间的日志（按 timestamp 数值字段范围删除），返回删除条数。
+	 * <p>
+	 * 供定时任务的日志清理使用；索引不存在时返回 0，不抛异常。
+	 * </p>
+	 */
+	public long deleteBefore(Date before) {
+		try {
+			ensureIndex();
+			ObjectNode root = mapper.createObjectNode();
+			root.putObject("query").putObject("range").putObject("timestamp").put("lt", before.getTime());
+			String resp = post("/" + config.getIndex() + "/_delete_by_query?conflicts=proceed&refresh=false",
+					mapper.writeValueAsString(root));
+			long deleted = mapper.readTree(resp).path("deleted").asLong(0);
+			log.warn("ES 请求日志清理完成，删除 {} 条（早于 {}）", deleted, before);
+			return deleted;
+		}
+		catch (Exception e) {
+			log.error("ES 请求日志清理失败: {}", e.getMessage());
+			return 0;
+		}
 	}
 
 }

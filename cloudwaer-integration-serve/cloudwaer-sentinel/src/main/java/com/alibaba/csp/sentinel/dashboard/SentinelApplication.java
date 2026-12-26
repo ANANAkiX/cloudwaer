@@ -26,11 +26,11 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  * @author Carpenter Lee
  */
 @SpringBootApplication(scanBasePackages = { "com.cloudwaer", "com.alibaba.csp.sentinel.dashboard" })
-public class DashboardApplication {
+public class SentinelApplication {
 
 	public static void main(String[] args) {
 		triggerSentinelInit();
-		SpringApplication.run(DashboardApplication.class, args);
+		SpringApplication.run(SentinelApplication.class, args);
 	}
 
 	private static void triggerSentinelInit() {

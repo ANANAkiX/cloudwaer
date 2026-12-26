@@ -27,6 +27,7 @@
         <module>cloudwaer-workflow</module>
         <module>cloudwaer-search</module>
         <module>cloudwaer-sentinel</module>
+        <module>cloudwaer-job</module>
     </modules>
 
     <dependencyManagement>

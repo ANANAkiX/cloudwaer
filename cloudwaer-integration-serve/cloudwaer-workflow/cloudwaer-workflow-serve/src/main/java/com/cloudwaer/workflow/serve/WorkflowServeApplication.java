@@ -10,7 +10,7 @@ import org.springframework.cloud.openfeign.EnableFeignClients;
  */
 @SpringBootApplication(scanBasePackages = "com.cloudwaer")
 @EnableDiscoveryClient
-@EnableFeignClients(basePackages = "com.cloudwaer.admin.api.feign")
+@EnableFeignClients(basePackages = { "com.cloudwaer.admin.api.feign", "com.cloudwaer.job.api.feign" })
 public class WorkflowServeApplication {
 
 	public static void main(String[] args) {

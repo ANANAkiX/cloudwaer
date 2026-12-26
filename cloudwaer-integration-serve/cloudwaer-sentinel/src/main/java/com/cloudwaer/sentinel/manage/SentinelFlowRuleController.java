@@ -128,7 +128,7 @@ public class SentinelFlowRuleController {
 		}
 		try {
 			repository.delete(id);
-			persistence.persistFlow(old.getApp());
+			persistence.persistFlowAfterDelete(old.getApp());
 			publishRules(old.getApp(), old.getIp(), old.getPort());
 			return Result.success(id);
 		}

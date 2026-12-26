@@ -149,6 +149,11 @@
             </dependency>
             <dependency>
                 <groupId>com.cloudwaer</groupId>
+                <artifactId>cloudwaer-common-job</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.cloudwaer</groupId>
                 <artifactId>cloudwaer-admin-api</artifactId>
                 <version>${project.version}</version>
             </dependency>
@@ -185,6 +190,11 @@
             <dependency>
                 <groupId>com.cloudwaer</groupId>
                 <artifactId>cloudwaer-search-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.cloudwaer</groupId>
+                <artifactId>cloudwaer-job-api</artifactId>
                 <version>${project.version}</version>
             </dependency>
         </dependencies>

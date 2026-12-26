@@ -13,7 +13,7 @@ import org.springframework.cloud.openfeign.EnableFeignClients;
  * XxxMapper），须在此显式声明各模块 mapper 包。
  */
 @SpringBootApplication(scanBasePackages = "com.cloudwaer")
-@EnableFeignClients(basePackages = "com.cloudwaer.admin.api.feign")
+@EnableFeignClients(basePackages = { "com.cloudwaer.admin.api.feign", "com.cloudwaer.job.api.feign" })
 @MapperScan(basePackages = { "com.cloudwaer.admin.serve.mapper", "com.cloudwaer.codegen.serve.mapper",
 		"com.cloudwaer.blog.serve.mapper", "com.cloudwaer.wiki.serve.mapper", "com.cloudwaer.workflow.serve.mapper",
 		"com.cloudwaer.search.serve.mapper" })

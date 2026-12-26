@@ -19,6 +19,7 @@ import com.cloudwaer.workflow.serve.entity.WfInstance;
 import com.cloudwaer.workflow.serve.entity.WfTask;
 import com.cloudwaer.workflow.serve.mapper.WfInstanceMapper;
 import com.cloudwaer.workflow.serve.mapper.WfTaskMapper;
+import com.cloudwaer.workflow.serve.config.WorkflowJobSupport;
 import com.cloudwaer.workflow.serve.service.WorkflowTaskService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
@@ -43,6 +44,9 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 @Slf4j
 @Service
 public class WorkflowTaskServiceImpl implements WorkflowTaskService {
+
+	@Autowired
+	private WorkflowJobSupport jobSupport;
 
 	@Autowired
 	private WfTaskMapper taskMapper;
@@ -85,6 +89,26 @@ public class WorkflowTaskServiceImpl implements WorkflowTaskService {
 			}
 		});
 		wrapper.orderByDesc(WfTask::getCreateTime);
+		IPage<WfTask> result = taskMapper.selectPage(page, wrapper);
+		return toPageResult(result);
+	}
+
+	@Override
+	public PageResult<WorkflowTaskDTO> listTimeout(PageDTO pageDTO) {
+		String username = SecurityContextUtil.getCurrentUsername();
+		List<Long> roleIds = SecurityContextUtil.getCurrentRoleIds();
+		Page<WfTask> page = new Page<>(pageDTO.getCurrent(), pageDTO.getSize());
+		LambdaQueryWrapper<WfTask> wrapper = new LambdaQueryWrapper<>();
+		wrapper.eq(WfTask::getTaskStatus, TaskStatus.TIMEOUT.getCode());
+		wrapper.and(w -> {
+			w.eq(WfTask::getAssignee, username).or().like(WfTask::getCandidateUsers, username);
+			if (roleIds != null) {
+				for (Long roleId : roleIds) {
+					w.or().apply("FIND_IN_SET({0}, candidate_groups)", roleId);
+				}
+			}
+		});
+		wrapper.orderByDesc(WfTask::getUpdateTime);
 		IPage<WfTask> result = taskMapper.selectPage(page, wrapper);
 		return toPageResult(result);
 	}
@@ -145,6 +169,14 @@ public class WorkflowTaskServiceImpl implements WorkflowTaskService {
 	@Override
 	@Transactional(rollbackFor = Exception.class)
 	public boolean complete(TaskCompleteDTO dto) {
+		boolean result = doComplete(dto);
+		if (result && dto != null && dto.getTaskId() != null) {
+			jobSupport.cancelTaskTimeout(dto.getTaskId());
+		}
+		return result;
+	}
+
+	private boolean doComplete(TaskCompleteDTO dto) {
 		String username = SecurityContextUtil.getCurrentUsername();
 		WfTask task = getByTaskId(dto.getTaskId());
 

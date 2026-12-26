@@ -12,6 +12,8 @@ import com.cloudwaer.workflow.api.dto.ProcessStartDTO;
 import com.cloudwaer.workflow.api.dto.WorkflowHistoryDTO;
 import com.cloudwaer.workflow.api.dto.WorkflowInstanceDTO;
 import com.cloudwaer.workflow.api.enums.InstanceStatus;
+import com.cloudwaer.workflow.api.enums.TaskStatus;
+import com.cloudwaer.workflow.serve.config.WorkflowJobSupport;
 import com.cloudwaer.workflow.serve.engine.*;
 import com.cloudwaer.workflow.serve.entity.WfDefinition;
 import com.cloudwaer.workflow.serve.entity.WfHistory;
@@ -58,6 +60,9 @@ public class WorkflowInstanceServiceImpl implements WorkflowInstanceService {
 
 	@Autowired
 	private InstanceNodeFormService instanceNodeFormService;
+
+	@Autowired
+	private WorkflowJobSupport jobSupport;
 
 	@Override
 	@Transactional(rollbackFor = Exception.class)
@@ -181,9 +186,12 @@ public class WorkflowInstanceServiceImpl implements WorkflowInstanceService {
 		instanceMapper.updateById(instance);
 
 		// 同步取消所有待处理/已认领任务
+		List<WfTask> pendingTasks = listOpenTasks(instanceId);
 		taskMapper.update(null, new LambdaUpdateWrapper<WfTask>().set(WfTask::getTaskStatus, 5) // canceled
 			.eq(WfTask::getInstanceId, instanceId)
 			.in(WfTask::getTaskStatus, 0, 1)); // pending/claimed
+		// 任务已取消，其一次性超时任务同步停用
+		cancelTaskTimeouts(pendingTasks);
 		return true;
 	}
 
@@ -196,8 +204,19 @@ public class WorkflowInstanceServiceImpl implements WorkflowInstanceService {
 		if (instance == null) {
 			throw new BusinessException("流程实例不存在");
 		}
-		if (instance.getInstStatus() == null || instance.getInstStatus() != InstanceStatus.REJECTED.getCode()) {
-			throw new BusinessException("仅被驳回的流程可重新发起");
+		Integer instStatus = instance.getInstStatus();
+		boolean restartable = instStatus != null
+				&& (instStatus == InstanceStatus.REJECTED.getCode() || instStatus == InstanceStatus.TIMEOUT.getCode());
+		if (!restartable) {
+			throw new BusinessException("仅被驳回或已超时的流程可重新发起");
+		}
+		// 重新发起同样要求流程仍处于发布态且未过期
+		WfDefinition restartDef = defMapper.selectById(instance.getDefId());
+		if (restartDef == null || restartDef.getDefStatus() == null || restartDef.getDefStatus() != 1) {
+			throw new BusinessException("流程已下线，无法重新发起");
+		}
+		if (restartDef.getEndTime() != null && restartDef.getEndTime().isBefore(LocalDateTime.now())) {
+			throw new BusinessException("流程已过期，无法重新发起");
 		}
 		instance.setInstStatus(InstanceStatus.RUNNING.getCode());
 		instance.setEndTime(null);
@@ -239,8 +258,21 @@ public class WorkflowInstanceServiceImpl implements WorkflowInstanceService {
 	@Override
 	@Transactional(rollbackFor = Exception.class)
 	public boolean deleteInstance(String instanceId) {
+		// 实例删除后其待办不再推进，先停用对应的一次性超时任务
+		cancelTaskTimeouts(listOpenTasks(instanceId));
 		instanceMapper.delete(new LambdaQueryWrapper<WfInstance>().eq(WfInstance::getInstanceId, instanceId));
 		return true;
+	}
+
+	private List<WfTask> listOpenTasks(String instanceId) {
+		return taskMapper.selectList(new LambdaQueryWrapper<WfTask>().eq(WfTask::getInstanceId, instanceId)
+			.in(WfTask::getTaskStatus, TaskStatus.PENDING.getCode(), TaskStatus.CLAIMED.getCode()));
+	}
+
+	private void cancelTaskTimeouts(List<WfTask> tasks) {
+		for (WfTask task : tasks) {
+			jobSupport.cancelTaskTimeout(task.getTaskId());
+		}
 	}
 
 	private WfInstance getRunning(String instanceId) {

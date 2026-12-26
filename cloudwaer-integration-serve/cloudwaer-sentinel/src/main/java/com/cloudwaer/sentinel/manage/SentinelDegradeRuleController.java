@@ -124,7 +124,7 @@ public class SentinelDegradeRuleController {
 		}
 		try {
 			repository.delete(id);
-			persistence.persistDegrade(old.getApp());
+			persistence.persistDegradeAfterDelete(old.getApp());
 			publishRules(old.getApp(), old.getIp(), old.getPort());
 			return Result.success(id);
 		}

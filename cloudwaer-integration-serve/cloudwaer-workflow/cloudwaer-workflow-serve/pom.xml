@@ -71,6 +71,16 @@
             <groupId>com.cloudwaer</groupId>
             <artifactId>cloudwaer-admin-api</artifactId>
         </dependency>
+        <!-- 调度中心内部契约：登记待办超时 / 流程到期的一次性任务 -->
+        <dependency>
+            <groupId>com.cloudwaer</groupId>
+            <artifactId>cloudwaer-job-api</artifactId>
+        </dependency>
+        <!-- 本地兜底（调度中心不可用时按分钟补扫） -->
+        <dependency>
+            <groupId>com.cloudwaer</groupId>
+            <artifactId>cloudwaer-common-job</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-openfeign</artifactId>

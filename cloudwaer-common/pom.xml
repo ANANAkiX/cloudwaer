@@ -29,6 +29,7 @@
         <module>cloudwaer-common-mq</module>
         <module>cloudwaer-common-ws</module>
         <module>cloudwaer-common-idempotence</module>
+        <module>cloudwaer-common-job</module>
     </modules>
 </project>
 

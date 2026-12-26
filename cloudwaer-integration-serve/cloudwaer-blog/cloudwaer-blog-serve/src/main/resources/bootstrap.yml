@@ -35,3 +35,9 @@ spring:
 feign:
   sentinel:
     enabled: true
+
+# 定时任务执行器端口（XXL-JOB）：与本服务 server.port(业务端口) 相互独立，
+# 调度中心地址/令牌在 Nacos 共享配置 application-common.yml 的 cloudwaer.job 下
+cloudwaer:
+  job:
+    port: 6001
