@@ -22,7 +22,7 @@ import java.util.Map;
  *
  * @author cloudwaer
  */
-@RestControllerAdvice
+@RestControllerAdvice(basePackages = "com.cloudwaer.job.serve.controller")
 public class JobResultAdvice implements ResponseBodyAdvice<Object> {
 
 	@Override

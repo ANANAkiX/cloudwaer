@@ -56,9 +56,12 @@ public class JobExecutorHealth {
 	}
 
 	/**
-	 * 调度中心是否可用（未配置地址视为不可用，走本地兜底）
+	 * 调度中心是否可用（未启用执行器或未配置地址视为不可用，走本地兜底）
 	 */
 	public boolean isXxlAvailable() {
+		if (!properties.isEnabled()) {
+			return false;
+		}
 		String adminAddresses = properties.getAdminAddresses();
 		if (!StringUtils.hasText(adminAddresses)) {
 			return false;

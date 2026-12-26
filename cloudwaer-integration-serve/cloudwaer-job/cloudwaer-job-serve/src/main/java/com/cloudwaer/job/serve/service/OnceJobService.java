@@ -160,8 +160,7 @@ public class OnceJobService {
 		}
 		XxlJobGroup group = new XxlJobGroup();
 		group.setAppname(appname);
-		// job_group.title 上游 DDL 是 varchar(12)，不能直接放 appname
-		group.setTitle(appname.length() > 12 ? appname.substring(0, 12) : appname);
+		group.setTitle(appname);
 		group.setAddressType(0);
 		group.setUpdateTime(new Date());
 		xxlJobGroupDao.save(group);
@@ -174,7 +173,7 @@ public class OnceJobService {
 	}
 
 	private XxlJobInfo findByBizKey(int jobGroup, String bizKey) {
-		List<XxlJobInfo> list = xxlJobInfoDao.pageList(0, 50, jobGroup, -1, bizKey, "", "");
+		List<XxlJobInfo> list = xxlJobInfoDao.pageList(0, 50, jobGroup, -1, bizKey, "", "", false);
 		return list.stream().filter(i -> Objects.equals(bizKey, i.getJobDesc())).findFirst().orElse(null);
 	}
 
@@ -182,7 +181,7 @@ public class OnceJobService {
 		if (bizKey == null || bizKey.isBlank()) {
 			return List.of();
 		}
-		List<XxlJobInfo> list = xxlJobInfoDao.pageList(0, 50, -1, -1, bizKey, "", "");
+		List<XxlJobInfo> list = xxlJobInfoDao.pageList(0, 50, -1, -1, bizKey, "", "", false);
 		return list.stream().filter(i -> Objects.equals(bizKey, i.getJobDesc())).toList();
 	}
 

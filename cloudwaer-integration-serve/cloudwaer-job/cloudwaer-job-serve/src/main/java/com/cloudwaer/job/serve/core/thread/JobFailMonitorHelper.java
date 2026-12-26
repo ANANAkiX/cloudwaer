@@ -1,5 +1,7 @@
 package com.cloudwaer.job.serve.core.thread;
 
+import com.cloudwaer.common.datasource.DataSourceRouteContext;
+
 import com.cloudwaer.job.serve.core.conf.XxlJobAdminConfig;
 import com.cloudwaer.job.serve.core.model.XxlJobInfo;
 import com.cloudwaer.job.serve.core.model.XxlJobLog;
@@ -29,7 +31,7 @@ public class JobFailMonitorHelper {
 	private Thread monitorThread;
 	private volatile boolean toStop = false;
 	public void start(){
-		monitorThread = new Thread(new Runnable() {
+		monitorThread = new Thread(DataSourceRouteContext.wrap("job", new Runnable() {
 
 			@Override
 			public void run() {
@@ -90,7 +92,7 @@ public class JobFailMonitorHelper {
 				logger.info(">>>>>>>>>>> xxl-job, job fail monitor thread stop");
 
 			}
-		});
+		}));
 		monitorThread.setDaemon(true);
 		monitorThread.setName("xxl-job, admin JobFailMonitorHelper");
 		monitorThread.start();

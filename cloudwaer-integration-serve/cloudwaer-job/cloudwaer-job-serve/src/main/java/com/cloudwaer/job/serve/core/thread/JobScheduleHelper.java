@@ -1,5 +1,7 @@
 package com.cloudwaer.job.serve.core.thread;
 
+import com.cloudwaer.common.datasource.DataSourceRouteContext;
+
 import com.cloudwaer.job.serve.core.conf.XxlJobAdminConfig;
 import com.cloudwaer.job.serve.core.cron.CronExpression;
 import com.cloudwaer.job.serve.core.model.XxlJobInfo;
@@ -37,7 +39,7 @@ public class JobScheduleHelper {
     public void start(){
 
         // schedule thread
-        scheduleThread = new Thread(new Runnable() {
+        scheduleThread = new Thread(DataSourceRouteContext.wrap("job", new Runnable() {
             @Override
             public void run() {
 
@@ -210,14 +212,14 @@ public class JobScheduleHelper {
 
                 logger.info(">>>>>>>>>>> xxl-job, JobScheduleHelper#scheduleThread stop");
             }
-        });
+        }));
         scheduleThread.setDaemon(true);
         scheduleThread.setName("xxl-job, admin JobScheduleHelper#scheduleThread");
         scheduleThread.start();
 
 
         // ring thread
-        ringThread = new Thread(new Runnable() {
+        ringThread = new Thread(DataSourceRouteContext.wrap("job", new Runnable() {
             @Override
             public void run() {
 
@@ -262,7 +264,7 @@ public class JobScheduleHelper {
                 }
                 logger.info(">>>>>>>>>>> xxl-job, JobScheduleHelper#ringThread stop");
             }
-        });
+        }));
         ringThread.setDaemon(true);
         ringThread.setName("xxl-job, admin JobScheduleHelper#ringThread");
         ringThread.start();

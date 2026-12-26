@@ -26,7 +26,13 @@ public interface XxlJobService {
 	 * @param author
 	 * @return
 	 */
-	public Map<String, Object> pageList(int start, int length, int jobGroup, int triggerStatus, String jobDesc, String executorHandler, String author);
+	public Map<String, Object> pageList(int start, int length, int jobGroup, int triggerStatus, String jobDesc, String executorHandler, String author, boolean includeOnce);
+
+	/**
+	 * 调度概览：任务/执行器/今日执行统计 + 任务列表（含最近一次执行结果）
+	 * @param includeOnce 是否包含业务侧登记的一次性任务
+	 */
+	public Map<String, Object> overview(boolean includeOnce);
 
 	/**
 	 * add job

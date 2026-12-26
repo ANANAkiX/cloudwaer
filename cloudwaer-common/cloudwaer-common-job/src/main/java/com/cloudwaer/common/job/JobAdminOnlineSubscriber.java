@@ -1,5 +1,6 @@
 package com.cloudwaer.common.job;
 
+import com.cloudwaer.common.job.config.JobExecutorProperties;
 import com.cloudwaer.common.job.event.JobEventPublisher;
 import com.cloudwaer.common.mq.stream.RedisStreamSubscriber;
 import lombok.extern.slf4j.Slf4j;
@@ -37,16 +38,24 @@ public class JobAdminOnlineSubscriber {
 
 	private final ObjectProvider<JobHandlerReporter> reporterProvider;
 
+	private final JobExecutorProperties properties;
+
 	public JobAdminOnlineSubscriber(ObjectProvider<RedisStreamSubscriber> subscriberProvider, JobExecutorHealth health,
-			Environment environment, ObjectProvider<JobHandlerReporter> reporterProvider) {
+			Environment environment, ObjectProvider<JobHandlerReporter> reporterProvider,
+			JobExecutorProperties properties) {
 		this.subscriberProvider = subscriberProvider;
 		this.health = health;
 		this.environment = environment;
 		this.reporterProvider = reporterProvider;
+		this.properties = properties;
 	}
 
 	@EventListener(ApplicationReadyEvent.class)
 	public void subscribe() {
+		if (!properties.isEnabled()) {
+			log.debug("[job] 执行器未启用（cloudwaer.job.enabled=false），跳过调度中心上线事件订阅");
+			return;
+		}
 		RedisStreamSubscriber subscriber = subscriberProvider.getIfAvailable();
 		if (subscriber == null) {
 			// common-mq 的降级通道没装配（可能没引 common-mq / 关闭了 redis-stream）：仅失去「上线即感知」能力

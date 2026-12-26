@@ -206,6 +206,23 @@
             </exclusions>
         </dependency>
 
+        <!-- 调度中心（XXL-JOB 改造版）内嵌：与业务同进程运行，/job/** 由本进程直接响应 -->
+        <dependency>
+            <groupId>com.cloudwaer</groupId>
+            <artifactId>cloudwaer-job-serve</artifactId>
+            <version>${project.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>com.alibaba.cloud</groupId>
+                    <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>org.mybatis.spring.boot</groupId>
+                    <artifactId>mybatis-spring-boot-starter</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+
         <!-- Feign: keep auth module working but route to localhost -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>

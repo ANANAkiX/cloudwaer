@@ -35,6 +35,17 @@ public class IndexController {
 		return xxlJobService.chartInfo(startDate, endDate);
 	}
 
+	/**
+	 * 调度概览：统计 + 任务列表（含最近一次执行结果）
+	 */
+	@RequestMapping("/dashboard/overview")
+	@ResponseBody
+	@PermissionCode("job:dashboard:view")
+	public Map<String, Object> overview(
+			@RequestParam(value = "includeOnce", required = false, defaultValue = "false") boolean includeOnce) {
+		return xxlJobService.overview(includeOnce);
+	}
+
 	@InitBinder
 	public void initBinder(WebDataBinder binder) {
 		SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");

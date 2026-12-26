@@ -12,8 +12,8 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -77,7 +77,8 @@ public class XxlJobAutoConfiguration {
 
 	@Bean
 	@ConditionalOnMissingBean
-	@ConditionalOnProperty(prefix = "cloudwaer.job", name = "admin-addresses")
+	@ConditionalOnExpression("'${cloudwaer.job.enabled:true}' == 'true'"
+			+ " and T(org.springframework.util.StringUtils).hasText('${cloudwaer.job.admin-addresses:}')")
 	public XxlJobSpringExecutor xxlJobExecutor(JobExecutorProperties properties, Environment environment) {
 		XxlJobSpringExecutor executor = new XxlJobSpringExecutor();
 		executor.setAdminAddresses(properties.getAdminAddresses());
@@ -131,8 +132,9 @@ public class XxlJobAutoConfiguration {
 		@ConditionalOnMissingBean
 		public JobAdminOnlineSubscriber jobAdminOnlineSubscriber(
 				ObjectProvider<RedisStreamSubscriber> subscriberProvider, JobExecutorHealth health,
-				Environment environment, ObjectProvider<JobHandlerReporter> reporterProvider) {
-			return new JobAdminOnlineSubscriber(subscriberProvider, health, environment, reporterProvider);
+				Environment environment, ObjectProvider<JobHandlerReporter> reporterProvider,
+				JobExecutorProperties properties) {
+			return new JobAdminOnlineSubscriber(subscriberProvider, health, environment, reporterProvider, properties);
 		}
 
 	}

@@ -52,9 +52,10 @@ public class JobInfoController {
 										@RequestParam("triggerStatus") int triggerStatus,
 										@RequestParam("jobDesc") String jobDesc,
 										@RequestParam("executorHandler") String executorHandler,
-										@RequestParam("author") String author) {
+										@RequestParam("author") String author,
+										@RequestParam(value = "includeOnce", required = false, defaultValue = "false") boolean includeOnce) {
 		
-		return xxlJobService.pageList(start, length, jobGroup, triggerStatus, jobDesc, executorHandler, author);
+		return xxlJobService.pageList(start, length, jobGroup, triggerStatus, jobDesc, executorHandler, author, includeOnce);
 	}
 	
 	@RequestMapping("/add")

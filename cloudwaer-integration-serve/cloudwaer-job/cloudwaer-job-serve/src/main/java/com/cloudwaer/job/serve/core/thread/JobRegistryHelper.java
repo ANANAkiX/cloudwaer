@@ -1,5 +1,7 @@
 package com.cloudwaer.job.serve.core.thread;
 
+import com.cloudwaer.common.datasource.DataSourceRouteContext;
+
 import com.cloudwaer.job.serve.core.conf.XxlJobAdminConfig;
 import com.cloudwaer.job.serve.core.model.XxlJobGroup;
 import com.cloudwaer.job.serve.core.model.XxlJobRegistry;
@@ -41,7 +43,7 @@ public class JobRegistryHelper {
 				new ThreadFactory() {
 					@Override
 					public Thread newThread(Runnable r) {
-						return new Thread(r, "xxl-job, admin JobRegistryMonitorHelper-registryOrRemoveThreadPool-" + r.hashCode());
+						return new Thread(DataSourceRouteContext.wrap("job", r), "xxl-job, admin JobRegistryMonitorHelper-registryOrRemoveThreadPool-" + r.hashCode());
 					}
 				},
 				new RejectedExecutionHandler() {
@@ -53,7 +55,7 @@ public class JobRegistryHelper {
 				});
 
 		// for monitor
-		registryMonitorThread = new Thread(new Runnable() {
+		registryMonitorThread = new Thread(DataSourceRouteContext.wrap("job", new Runnable() {
 			@Override
 			public void run() {
 				while (!toStop) {
@@ -122,7 +124,7 @@ public class JobRegistryHelper {
 				}
 				logger.info(">>>>>>>>>>> xxl-job, job registry monitor thread stop");
 			}
-		});
+		}));
 		registryMonitorThread.setDaemon(true);
 		registryMonitorThread.setName("xxl-job, admin JobRegistryMonitorHelper-registryMonitorThread");
 		registryMonitorThread.start();

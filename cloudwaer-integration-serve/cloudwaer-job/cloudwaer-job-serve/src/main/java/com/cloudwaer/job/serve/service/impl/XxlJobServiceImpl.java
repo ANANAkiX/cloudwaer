@@ -24,6 +24,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.text.MessageFormat;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.*;
 
 /**
@@ -44,13 +46,89 @@ public class XxlJobServiceImpl implements XxlJobService {
 	private XxlJobLogGlueDao xxlJobLogGlueDao;
 	@Resource
 	private XxlJobLogReportDao xxlJobLogReportDao;
+	@Resource
+	private JobOverviewDao jobOverviewDao;
+
+	@Override
+	public Map<String, Object> overview(boolean includeOnce) {
+		Map<String, Object> result = new HashMap<String, Object>();
+		Date todayStart = Date.from(LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant());
+		result.put("job", toIntMap(jobOverviewDao.jobStats()));
+		result.put("today", toIntMap(jobOverviewDao.logStats(todayStart)));
+		// 执行器心跳为 30 秒一次，90 秒内有心跳视为在线
+		result.put("executor", toIntMap(jobOverviewDao.executorStats(new Date(System.currentTimeMillis() - 90_000L))));
+		result.put("trend", buildTrend());
+		result.put("jobs", jobOverviewDao.jobList(includeOnce));
+		return result;
+	}
+
+	/**
+	 * 近 7 天执行趋势：实时聚合 job_log，缺失的日期补 0（job_log_report 按天滚动，当天数据可能还没汇总）
+	 */
+	private Map<String, Object> buildTrend() {
+		LocalDate today = LocalDate.now();
+		LocalDate start = today.minusDays(6);
+		Map<String, Map<String, Object>> byDay = new HashMap<String, Map<String, Object>>();
+		for (Map<String, Object> row : jobOverviewDao
+			.dayStats(Date.from(start.atStartOfDay(ZoneId.systemDefault()).toInstant()))) {
+			byDay.put(String.valueOf(row.get("day")), row);
+		}
+		List<String> days = new ArrayList<String>();
+		List<Integer> suc = new ArrayList<Integer>();
+		List<Integer> fail = new ArrayList<Integer>();
+		List<Integer> running = new ArrayList<Integer>();
+		for (int i = 0; i < 7; i++) {
+			LocalDate day = start.plusDays(i);
+			Map<String, Object> row = byDay.get(day.toString());
+			days.add(day.toString());
+			suc.add(row == null ? 0 : toInt(row.get("sucCount")));
+			fail.add(row == null ? 0 : toInt(row.get("failCount")));
+			running.add(row == null ? 0 : toInt(row.get("runningCount")));
+		}
+		Map<String, Object> trend = new HashMap<String, Object>();
+		trend.put("days", days);
+		trend.put("suc", suc);
+		trend.put("fail", fail);
+		trend.put("running", running);
+		return trend;
+	}
+
+	/**
+	 * COUNT/SUM 在 MyBatis 里分别是 Long/BigDecimal，平台 Jackson 又把 Long 序列化成字符串，
+	 * 统一收敛成 int，避免前端拿到 "21" 这种字符串。
+	 */
+	private Map<String, Object> toIntMap(Map<String, Object> source) {
+		Map<String, Object> target = new HashMap<String, Object>();
+		if (source == null) {
+			return target;
+		}
+		source.forEach((k, v) -> target.put(k, v == null ? 0 : toInt(v)));
+		return target;
+	}
+
+	private int toInt(Object value) {
+		if (value == null) {
+			return 0;
+		}
+		if (value instanceof Number) {
+			return ((Number) value).intValue();
+		}
+		try {
+			return Integer.parseInt(String.valueOf(value).trim());
+		}
+		catch (NumberFormatException e) {
+			logger.warn("[job] 概览统计值无法转 int: {}", value);
+			return 0;
+		}
+	}
 	
 	@Override
-	public Map<String, Object> pageList(int start, int length, int jobGroup, int triggerStatus, String jobDesc, String executorHandler, String author) {
+	public Map<String, Object> pageList(int start, int length, int jobGroup, int triggerStatus, String jobDesc, String executorHandler, String author, boolean includeOnce) {
 
-		// page list
-		List<XxlJobInfo> list = xxlJobInfoDao.pageList(start, length, jobGroup, triggerStatus, jobDesc, executorHandler, author);
-		int list_count = xxlJobInfoDao.pageListCount(start, length, jobGroup, triggerStatus, jobDesc, executorHandler, author);
+		// page list（默认排除业务侧登记的一次性任务）
+		boolean excludeOnce = !includeOnce;
+		List<XxlJobInfo> list = xxlJobInfoDao.pageList(start, length, jobGroup, triggerStatus, jobDesc, executorHandler, author, excludeOnce);
+		int list_count = xxlJobInfoDao.pageListCount(start, length, jobGroup, triggerStatus, jobDesc, executorHandler, author, excludeOnce);
 		
 		// package result
 		Map<String, Object> maps = new HashMap<String, Object>();

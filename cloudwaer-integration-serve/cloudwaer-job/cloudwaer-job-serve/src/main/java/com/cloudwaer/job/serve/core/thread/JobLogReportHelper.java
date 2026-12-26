@@ -1,5 +1,7 @@
 package com.cloudwaer.job.serve.core.thread;
 
+import com.cloudwaer.common.datasource.DataSourceRouteContext;
+
 import com.cloudwaer.job.serve.core.conf.XxlJobAdminConfig;
 import com.cloudwaer.job.serve.core.model.XxlJobLogReport;
 import org.slf4j.Logger;
@@ -28,7 +30,7 @@ public class JobLogReportHelper {
     private Thread logrThread;
     private volatile boolean toStop = false;
     public void start(){
-        logrThread = new Thread(new Runnable() {
+        logrThread = new Thread(DataSourceRouteContext.wrap("job", new Runnable() {
 
             @Override
             public void run() {
@@ -132,7 +134,7 @@ public class JobLogReportHelper {
                 logger.info(">>>>>>>>>>> xxl-job, job log report thread stop");
 
             }
-        });
+        }));
         logrThread.setDaemon(true);
         logrThread.setName("xxl-job, admin JobLogReportHelper");
         logrThread.start();

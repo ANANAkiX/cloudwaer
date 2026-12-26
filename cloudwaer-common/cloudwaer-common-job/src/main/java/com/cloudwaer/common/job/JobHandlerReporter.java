@@ -62,7 +62,8 @@ public class JobHandlerReporter {
 	}
 
 	private void reportAsync() {
-		if (!StringUtils.hasText(properties.getAdminAddresses()) || !reporting.compareAndSet(false, true)) {
+		if (!properties.isEnabled() || !StringUtils.hasText(properties.getAdminAddresses())
+				|| !reporting.compareAndSet(false, true)) {
 			return;
 		}
 		Thread thread = new Thread(this::loop, "job-handler-reporter");

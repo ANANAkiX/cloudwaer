@@ -1,5 +1,7 @@
 package com.cloudwaer.job.serve.core.thread;
 
+import com.cloudwaer.common.datasource.DataSourceRouteContext;
+
 import com.cloudwaer.job.serve.core.conf.XxlJobAdminConfig;
 import com.cloudwaer.job.serve.core.trigger.TriggerTypeEnum;
 import com.cloudwaer.job.serve.core.trigger.XxlJobTrigger;
@@ -34,7 +36,7 @@ public class JobTriggerPoolHelper {
                 new ThreadFactory() {
                     @Override
                     public Thread newThread(Runnable r) {
-                        return new Thread(r, "xxl-job, admin JobTriggerPoolHelper-fastTriggerPool-" + r.hashCode());
+                        return new Thread(DataSourceRouteContext.wrap("job", r), "xxl-job, admin JobTriggerPoolHelper-fastTriggerPool-" + r.hashCode());
                     }
                 },
                 new RejectedExecutionHandler() {
@@ -53,7 +55,7 @@ public class JobTriggerPoolHelper {
                 new ThreadFactory() {
                     @Override
                     public Thread newThread(Runnable r) {
-                        return new Thread(r, "xxl-job, admin JobTriggerPoolHelper-slowTriggerPool-" + r.hashCode());
+                        return new Thread(DataSourceRouteContext.wrap("job", r), "xxl-job, admin JobTriggerPoolHelper-slowTriggerPool-" + r.hashCode());
                     }
                 },
                 new RejectedExecutionHandler() {

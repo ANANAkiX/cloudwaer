@@ -1,7 +1,7 @@
 package com.cloudwaer.job.serve;
 
-import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
 
@@ -26,7 +26,11 @@ import org.springframework.context.annotation.FilterType;
 public class XxlJobAdminApplication {
 
 	public static void main(String[] args) {
-		SpringApplication.run(XxlJobAdminApplication.class, args);
+		// 配置文件名独立为 job-admin（而非 application）：内嵌进 cloudwaer-boot 时，
+		// 依赖 jar 里的 application.properties 会污染 boot 的端口/上下文路径，改名后用
+		// spring.config.name 显式加载，两种部署方式互不影响。
+		new SpringApplicationBuilder(XxlJobAdminApplication.class).properties("spring.config.name=job-admin")
+			.run(args);
 	}
 
 }

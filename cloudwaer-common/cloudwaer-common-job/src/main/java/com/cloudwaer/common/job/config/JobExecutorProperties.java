@@ -18,6 +18,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class JobExecutorProperties {
 
 	/**
+	 * 是否启用执行器注册（默认 true：只要配了 admin-addresses 就注册，微服务沿用旧行为）。 单体 cloudwaer-boot 默认
+	 * false，用启动参数 {@code -y job} 打开。
+	 */
+	private boolean enabled = true;
+
+	/**
 	 * 调度中心地址，多个用逗号分隔（如 {@code http://127.0.0.1:8082/xxl-job-admin}）；为空则不注册执行器
 	 */
 	private String adminAddresses;

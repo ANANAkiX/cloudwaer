@@ -1,5 +1,7 @@
 package com.cloudwaer.job.serve.core.thread;
 
+import com.cloudwaer.common.datasource.DataSourceRouteContext;
+
 import com.cloudwaer.job.serve.core.complete.XxlJobCompleter;
 import com.cloudwaer.job.serve.core.conf.XxlJobAdminConfig;
 import com.cloudwaer.job.serve.core.model.XxlJobLog;
@@ -44,7 +46,7 @@ public class JobCompleteHelper {
 				new ThreadFactory() {
 					@Override
 					public Thread newThread(Runnable r) {
-						return new Thread(r, "xxl-job, admin JobLosedMonitorHelper-callbackThreadPool-" + r.hashCode());
+						return new Thread(DataSourceRouteContext.wrap("job", r), "xxl-job, admin JobLosedMonitorHelper-callbackThreadPool-" + r.hashCode());
 					}
 				},
 				new RejectedExecutionHandler() {
@@ -57,7 +59,7 @@ public class JobCompleteHelper {
 
 
 		// for monitor
-		monitorThread = new Thread(new Runnable() {
+		monitorThread = new Thread(DataSourceRouteContext.wrap("job", new Runnable() {
 
 			@Override
 			public void run() {
@@ -111,7 +113,7 @@ public class JobCompleteHelper {
 				logger.info(">>>>>>>>>>> xxl-job, JobLosedMonitorHelper stop");
 
 			}
-		});
+		}));
 		monitorThread.setDaemon(true);
 		monitorThread.setName("xxl-job, admin JobLosedMonitorHelper");
 		monitorThread.start();

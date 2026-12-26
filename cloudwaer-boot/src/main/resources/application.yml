@@ -1,3 +1,14 @@
+# ==============================================================================
+# 单体模式启动参数（打包始终包含全部依赖，运行时用参数选择外部依赖是否参与）：
+#   -n 特性   关闭特性；-y 特性   启用特性（可逗号分隔/重复出现，后者生效）
+#   特性：es / mq / job / sentinel / captcha / redis-cache / idempotence
+#   默认：es/mq 关、job/sentinel 开（job 调度中心已内嵌同进程 /job；sentinel 需控制台在跑）
+#   例：java -jar cloudwaer-boot.jar               # 默认组合
+#       java -jar cloudwaer-boot.jar -y es         # 启用 Elasticsearch（请求日志双写）
+#       java -jar cloudwaer-boot.jar -y mq         # 启用 RabbitMQ
+#       java -jar cloudwaer-boot.jar -n job -n sentinel   # 纯本地：卸载外部编排/监控
+#       java -jar cloudwaer-boot.jar -n mq,sentinel --enable=es
+# ==============================================================================
 server:
   port: 9999
 
@@ -14,7 +25,7 @@ spring:
       max-file-size: 20MB
       max-request-size: 25MB
 
-  # 多数据源：各模块沿用微服务时期的原库（集成模块各一库：admin/codegen/blog/wiki/workflow）
+  # 多数据源：各模块沿用微服务时期的原库（集成模块各一库：admin/codegen/blog/wiki/workflow/search）
   # primary=admin：默认路由键
   # 各模块由 cloudwaer-common-datasource 按路径/包约定自动路由
   datasource:
@@ -52,6 +63,11 @@ spring:
           url: jdbc:mysql://localhost:3306/cloudwaer_search?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
           username: root
           password: root
+        job:
+          driver-class-name: com.mysql.cj.jdbc.Driver
+          url: jdbc:mysql://localhost:3306/cloudwaer_job?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+          username: root
+          password: root
 
   data:
     redis:
@@ -74,6 +90,13 @@ spring:
           max-attempts: 3
           initial-interval: 1000
 
+  # 内嵌调度中心的告警邮件：XxlJobAdminConfig 要求 spring.mail.from，host 用于创建 JavaMailSender；
+  # 未配真实 SMTP 只影响告警发送，不影响调度
+  mail:
+    host: localhost
+    port: 25
+    from: noreply@localhost
+
   autoconfigure:
     exclude:
       - com.alibaba.cloud.nacos.NacosConfigAutoConfiguration
@@ -83,6 +106,8 @@ spring:
 
   cloud:
     sentinel:
+      # 默认开启（接入 :8081 控制台；控制台未启动仅心跳告警不影响业务）；-n sentinel 关闭
+      enabled: true
       transport:
         dashboard: localhost:8081
       eager: true
@@ -100,6 +125,9 @@ spring:
         config:
           cloudwaer-admin-serve:
             url: http://localhost:${server.port}
+          # 调度中心已内嵌（同进程 /job），内部接口直连本机
+          cloudwaer-job-serve:
+            url: http://localhost:${server.port}
 
 # Feign: 单体模式下固定走本机（由前端只改 .env 来调整 base url）
 # (deprecated) left intentionally blank; use spring.cloud.openfeign.client.config
@@ -113,6 +141,13 @@ management:
     web:
       exposure:
         include: health,info,mappings
+  health:
+    # MQ 默认关闭时避免 /actuator/health 因 broker 不存在而 DOWN；-y mq 会同时打开
+    rabbit:
+      enabled: false
+    # 内嵌调度中心只为拿 JavaMailSender Bean（告警未配真实 SMTP），健康检查连 localhost:25 必失败
+    mail:
+      enabled: false
 
 logging:
   level:
@@ -126,13 +161,14 @@ cloudwaer:
   log-store:
     enabled: true
     level: all          # all=全部请求；error=仅 error/exception
-    store: both         # both / mysql / es
+    store: mysql        # mysql=仅落库（默认，单体无 ES 也能跑）；both=MySQL+ES 双写；es=仅 ES。用 -y es 切 both
     es:
       uris: http://localhost:9200
       index: request_log
-  # MQ 开关：false=只记日志（默认，服务器无 broker 也能跑）；true=真发 RabbitMQ（先 net start RabbitMQ）
+  # MQ 开关：false=只记日志/降级通道（默认，无 broker 也能跑）；true=真发 RabbitMQ（先 net start RabbitMQ）
+  # 启动参数 -y mq 打开，-n mq 关闭
   mq:
-    enabled: true
+    enabled: false
   # 本地文件兜底目录（sys_oss_config.provider=LOCAL 时）
   file:
     local-dir: ./uploads
@@ -148,6 +184,10 @@ cloudwaer:
   # localhost / 127.0.0.1 始终放行，无需配置；生产环境把各前端正式域名加进来
   oauth:
     redirect-origins: ""
+  # 定时任务开关与调度中心地址（内嵌调度中心，自指本进程；-n job 可关闭注册）
+  job:
+    enabled: true
+    admin-addresses: http://localhost:${server.port}/job
   # 出站 HTTP 代理（GitHub OAuth 换票等外网请求）：yml 兜底，后台「服务器设置」可覆盖并发布热生效
   # non-proxy-hosts 默认含 localhost，避免内部 Feign 被带进外部代理；微服务部署补上网内网段/服务名
   proxy:
@@ -155,16 +195,31 @@ cloudwaer:
     host: ""
     port: 0
     non-proxy-hosts: "localhost|127.0.0.1|::1"
-  # 定时任务（XXL-JOB 执行器，见 cloudwaer-common-job）：
-  # 单体 boot 只做适配保留，这里刻意不配 cloudwaer.job.admin-addresses —— 不注册执行器，
-  # 各任务类的 @Scheduled 兜底入口照常生效。微服务模式下在 Nacos 给目标 serve 补：
-  #   cloudwaer.job.admin-addresses: http://127.0.0.1:8082/xxl-job-admin
-  #   cloudwaer.job.port: 6001   # 按服务分配，勿用 9999（网关占用）
-  # 配了地址后同名任务的 @Scheduled 入口会自动跳过，改由调度中心触发。
+  # 定时任务（XXL-JOB 执行器 + 内嵌调度中心，见 cloudwaer-common-job / cloudwaer-job-serve）：
+  # 默认 enabled=true：执行器注册到 admin-addresses（内嵌调度中心，自指本进程 /job）；
+  # 调度中心不可达时自动回落本地 @Scheduled（JobScheduleGate），任务不中断。
+  # 启动参数 -n job 关闭注册（纯本地兜底）。
+  # 执行器注册端口 6000 段，勿用 9999（本服务/网关占用）；多服务部署时按服务覆盖 port。
 
+
+xxl:
+  job:
+    # 内嵌调度中心必填项（XxlJobAdminConfig 的 @Value）
+    accessToken: default_token   # @Value 不做松散绑定，必须写成 camelCase
+    timeout: 3
+    i18n: zh_CN
+    logretentiondays: 30
+    triggerpool:
+      fast:
+        max: 200
+      slow:
+        max: 100
 
 mybatis-plus:
-  mapper-locations: classpath*:mapper/**/*.xml
+  # 业务模块 XML 在 mapper/，内嵌调度中心 XML 在 mybatis-mapper/
+  mapper-locations:
+    - classpath*:mapper/**/*.xml
+    - classpath*:mybatis-mapper/*Mapper.xml
   type-aliases-package: com.cloudwaer.**.entity
   configuration:
     map-underscore-to-camel-case: true
