@@ -15,9 +15,10 @@ import org.springframework.context.annotation.FilterType;
  * XxxMapper），须在此显式声明各模块 mapper 包。
  */
 @SpringBootApplication
-@ComponentScan(basePackages = "com.cloudwaer",
+@ComponentScan(basePackages = { "com.cloudwaer", "com.alibaba.csp.sentinel.dashboard" },
 		excludeFilters = @ComponentScan.Filter(type = FilterType.REGEX,
-				pattern = "com\\.cloudwaer\\.job\\.serve\\.XxlJobAdminApplication"))
+				pattern = { "com\\.cloudwaer\\.job\\.serve\\.XxlJobAdminApplication",
+						"com\\.alibaba\\.csp\\.sentinel\\.dashboard\\.SentinelApplication" }))
 @EnableFeignClients(basePackages = { "com.cloudwaer.admin.api.feign", "com.cloudwaer.job.api.feign" })
 @MapperScan(basePackages = { "com.cloudwaer.admin.serve.mapper", "com.cloudwaer.codegen.serve.mapper",
 		"com.cloudwaer.blog.serve.mapper", "com.cloudwaer.wiki.serve.mapper", "com.cloudwaer.workflow.serve.mapper",
@@ -25,7 +26,34 @@ import org.springframework.context.annotation.FilterType;
 public class CloudwaerBootApplication {
 
 	public static void main(String[] args) {
+		// Sentinel 控制台已内嵌：必须在任何 sentinel-core 触碰（Env 静态初始化 → InitExecutor.doInit）
+		// 之前把心跳地址写进系统属性。否则 SimpleHttpHeartbeatSender 构造时拿到空 dashboard，
+		// 心跳永远静默失败、机器注册不上（SentinelAutoConfiguration 的 @PostConstruct 设置太晚）。
+		String dashboard = "localhost:" + resolveServerPort(args);
+		if (System.getProperty("csp.sentinel.transport.server") == null) {
+			System.setProperty("csp.sentinel.transport.server", dashboard);
+		}
+		if (System.getProperty("csp.sentinel.dashboard.server") == null) {
+			System.setProperty("csp.sentinel.dashboard.server", dashboard);
+		}
 		SpringApplication.run(CloudwaerBootApplication.class, BootFeatureFlags.rewriteArgs(args));
+	}
+
+	/** 从启动参数取 server.port（缺省 9999，与 application.yml 一致），供 sentinel 心跳地址使用 */
+	private static String resolveServerPort(String[] args) {
+		for (int i = 0; i < args.length; i++) {
+			String arg = args[i];
+			if (arg == null) {
+				continue;
+			}
+			if (arg.startsWith("--server.port=")) {
+				return arg.substring("--server.port=".length());
+			}
+			if ("--server.port".equals(arg) && i + 1 < args.length) {
+				return args[i + 1];
+			}
+		}
+		return "9999";
 	}
 
 }

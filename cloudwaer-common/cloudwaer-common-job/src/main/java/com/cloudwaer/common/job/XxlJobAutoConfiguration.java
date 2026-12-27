@@ -8,6 +8,7 @@ import com.cloudwaer.common.mq.publisher.MessagePublisher;
 import com.cloudwaer.common.mq.stream.RedisStreamSubscriber;
 import com.xxl.job.core.executor.impl.XxlJobSpringExecutor;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.ApplicationContext;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -79,7 +80,8 @@ public class XxlJobAutoConfiguration {
 	@ConditionalOnMissingBean
 	@ConditionalOnExpression("'${cloudwaer.job.enabled:true}' == 'true'"
 			+ " and T(org.springframework.util.StringUtils).hasText('${cloudwaer.job.admin-addresses:}')")
-	public XxlJobSpringExecutor xxlJobExecutor(JobExecutorProperties properties, Environment environment) {
+	public XxlJobExecutorLifecycle xxlJobExecutorLifecycle(JobExecutorProperties properties, Environment environment,
+			ApplicationContext applicationContext) {
 		XxlJobSpringExecutor executor = new XxlJobSpringExecutor();
 		executor.setAdminAddresses(properties.getAdminAddresses());
 		executor.setAppname(resolveAppname(properties, environment));
@@ -89,7 +91,10 @@ public class XxlJobAutoConfiguration {
 		executor.setAccessToken(properties.getAccessToken());
 		executor.setLogPath(properties.getLogPath());
 		executor.setLogRetentionDays(properties.getLogRetentionDays());
-		return executor;
+		// 执行器不是容器 Bean，ApplicationContext 由这里手动注入（handler 扫描需要）
+		executor.setApplicationContext(applicationContext);
+		// 启动推迟到 ApplicationReadyEvent（Tomcat 已监听），避免注册线程首次上报 Connection refused
+		return new XxlJobExecutorLifecycle(executor);
 	}
 
 	private String resolveAppname(JobExecutorProperties properties, Environment environment) {

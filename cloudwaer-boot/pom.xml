@@ -223,6 +223,24 @@
             </exclusions>
         </dependency>
 
+        <!-- Sentinel 控制台内嵌：/sentinel/** 与 /registry/machine 由本进程响应；
+             nacos-config 保留（RulePersistenceService 字段类型需要，boot yml 已排除其自动配置） -->
+        <dependency>
+            <groupId>com.cloudwaer</groupId>
+            <artifactId>cloudwaer-sentinel</artifactId>
+            <version>${project.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.springframework.cloud</groupId>
+                    <artifactId>spring-cloud-starter-bootstrap</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>com.alibaba.cloud</groupId>
+                    <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+
         <!-- Feign: keep auth module working but route to localhost -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>

@@ -106,11 +106,13 @@ spring:
 
   cloud:
     sentinel:
-      # 默认开启（接入 :8081 控制台；控制台未启动仅心跳告警不影响业务）；-n sentinel 关闭
+      # 默认开启（控制台已内嵌同进程，/sentinel/** 与 /registry/machine 本进程响应）；-n sentinel 关闭
       enabled: true
+      # eager 是顶层属性（非 transport.eager）；心跳地址已由 main() 预设系统属性，此处仅控制是否提前 doInit
+      eager: false
       transport:
-        dashboard: localhost:8081
-      eager: true
+        # 内嵌控制台即本进程（心跳打到自己的 /registry/machine，与 main() 预设值保持一致）
+        dashboard: localhost:9999
     bootstrap:
       enabled: false
     discovery:

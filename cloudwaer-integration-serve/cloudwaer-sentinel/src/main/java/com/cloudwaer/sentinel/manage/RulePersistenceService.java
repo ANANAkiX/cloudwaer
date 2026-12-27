@@ -5,9 +5,9 @@ import com.alibaba.csp.sentinel.dashboard.client.SentinelApiClient;
 import com.alibaba.csp.sentinel.dashboard.datasource.entity.rule.DegradeRuleEntity;
 import com.alibaba.csp.sentinel.dashboard.datasource.entity.rule.FlowRuleEntity;
 import com.alibaba.csp.sentinel.dashboard.datasource.entity.rule.ParamFlowRuleEntity;
-import com.alibaba.csp.sentinel.dashboard.discovery.MachineInfo;
 import com.alibaba.csp.sentinel.dashboard.repository.rule.InMemoryRuleRepositoryAdapter;
 import com.alibaba.csp.sentinel.dashboard.repository.rule.RuleRepository;
+import com.cloudwaer.common.core.util.RedisUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -21,11 +21,12 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Sentinel 规则持久化到 Nacos 配置中心。
+ * Sentinel 规则持久化（规则落地）。
  * <p>
- * 规则默认存 dashboard 内存，重启即丢。本组件在规则变更时把「应用级全量规则」镜像到 Nacos
- * dataId（sentinel-rules-{type}-{app}），启动时回放进内存仓库；客户端机器心跳
- * 首次上线时把该应用的规则补推过去（应对客户端/控制台双双重启的场景）。
+ * 规则默认存 dashboard 内存，重启即丢。本组件在规则变更时把「应用级全量规则」做镜像： 微服务（有 NacosConfigManager）落 Nacos
+ * dataId（sentinel-rules-{type}-{app}）； <b>单体无 Nacos 时自动降级落 Redis</b>（key 前缀
+ * cloudwaer:sentinel:，不过期）——规则落地不依赖 Nacos。
+ * 启动时回放进内存仓库；客户端机器心跳首次上线时把该应用的规则补推过去（应对客户端/控制台双双重启的场景）。
  */
 @Component
 public class RulePersistenceService {
@@ -38,6 +39,10 @@ public class RulePersistenceService {
 
 	@Autowired(required = false)
 	private NacosConfigManager nacosConfigManager;
+
+	/** 单体降级：无 Nacos 时规则镜像落 Redis（规则落地不依赖 Nacos） */
+	@Autowired(required = false)
+	private RedisUtil redisUtil;
 
 	@Autowired
 	private InMemoryRuleRepositoryAdapter<FlowRuleEntity> flowRepository;
@@ -91,8 +96,8 @@ public class RulePersistenceService {
 	}
 
 	public void restoreAll() {
-		if (nacosConfigManager == null) {
-			logger.warn("NacosConfigManager 不可用，跳过规则回放");
+		if (!storageAvailable()) {
+			logger.warn("Nacos/Redis 均不可用，跳过 Sentinel 规则回放");
 			return;
 		}
 		try {
@@ -114,7 +119,7 @@ public class RulePersistenceService {
 	}
 
 	private void restoreOne(String type, String app) throws Exception {
-		String json = nacosConfigManager.getConfigService().getConfig(dataId(type, app), GROUP, 3000);
+		String json = readConfig(dataId(type, app));
 		if (json == null || json.isBlank()) {
 			return;
 		}
@@ -231,26 +236,65 @@ public class RulePersistenceService {
 		return "sentinel-rules-" + type + "-" + app;
 	}
 
+	// ===== 存储后端：微服务走 Nacos；单体（无 NacosConfigManager）降级走 Redis =====
+
+	private static final String REDIS_KEY_PREFIX = "cloudwaer:sentinel:";
+
+	private boolean redisAvailable() {
+		return redisUtil != null && redisUtil.isAvailable();
+	}
+
+	/** 是否有可用的持久化后端 */
+	private boolean storageAvailable() {
+		return nacosConfigManager != null || redisAvailable();
+	}
+
+	private String storeName() {
+		return nacosConfigManager != null ? "Nacos" : "Redis";
+	}
+
+	/** 读规则镜像：优先 Nacos，单体读 Redis */
+	private String readConfig(String dataId) throws Exception {
+		if (nacosConfigManager != null) {
+			return nacosConfigManager.getConfigService().getConfig(dataId, GROUP, 3000);
+		}
+		if (redisAvailable()) {
+			return redisUtil.get(REDIS_KEY_PREFIX + dataId);
+		}
+		return null;
+	}
+
+	/** 写规则镜像：优先 Nacos，单体写 Redis（不过期，重启可回放） */
+	private boolean writeConfig(String dataId, String json) throws Exception {
+		if (nacosConfigManager != null) {
+			return nacosConfigManager.getConfigService().publishConfig(dataId, GROUP, json);
+		}
+		if (redisAvailable()) {
+			return redisUtil.set(REDIS_KEY_PREFIX + dataId, json);
+		}
+		return false;
+	}
+
 	private void persist(String type, String app, List<?> rules, boolean allowEmpty) {
-		if (nacosConfigManager == null) {
-			logger.warn("NacosConfigManager 不可用，规则未持久化: type={}, app={}", type, app);
+		if (!storageAvailable()) {
+			logger.warn("Nacos/Redis 均不可用，规则未持久化: type={}, app={}", type, app);
 			return;
 		}
 		try {
 			boolean empty = rules == null || rules.isEmpty();
 			if (empty && !allowEmpty) {
-				// 防误清：仓库为空但 Nacos 已有数据时拒绝覆盖（多实例/回放不全时的保护）
-				String existing = nacosConfigManager.getConfigService().getConfig(dataId(type, app), GROUP, 3000);
+				// 防误清：仓库为空但存储已有数据时拒绝覆盖（多实例/回放不全时的保护）
+				String existing = readConfig(dataId(type, app));
 				if (existing != null && !existing.isBlank() && !existing.trim().equals("[]")) {
 					logger.warn("跳过空规则持久化（保护已有配置）: type={}, app={}", type, app);
 					return;
 				}
 			}
 			String json = objectMapper.writeValueAsString(empty ? new ArrayList<>() : rules);
-			boolean ok = nacosConfigManager.getConfigService().publishConfig(dataId(type, app), GROUP, json);
+			boolean ok = writeConfig(dataId(type, app), json);
 			updateIndex(type + ":" + app);
-			logger.info("规则持久化到 Nacos: type={}, app={}, count={}, ok={}", type, app, rules == null ? 0 : rules.size(),
-					ok);
+			logger.info("规则持久化到{}: type={}, app={}, count={}, ok={}", storeName(), type, app,
+					rules == null ? 0 : rules.size(), ok);
 		}
 		catch (Exception e) {
 			logger.error("规则持久化失败: type={}, app={}", type, app, e);
@@ -258,7 +302,7 @@ public class RulePersistenceService {
 	}
 
 	private List<String> readIndex() throws Exception {
-		String json = nacosConfigManager.getConfigService().getConfig(INDEX_DATA_ID, GROUP, 3000);
+		String json = readConfig(INDEX_DATA_ID);
 		if (json == null || json.isBlank()) {
 			return new ArrayList<>();
 		}
@@ -272,8 +316,7 @@ public class RulePersistenceService {
 			return;
 		}
 		entries.add(entry);
-		nacosConfigManager.getConfigService()
-			.publishConfig(INDEX_DATA_ID, GROUP, objectMapper.writeValueAsString(entries));
+		writeConfig(INDEX_DATA_ID, objectMapper.writeValueAsString(entries));
 	}
 
 }

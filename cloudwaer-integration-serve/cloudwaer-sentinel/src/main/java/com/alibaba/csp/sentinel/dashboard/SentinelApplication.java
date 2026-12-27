@@ -17,8 +17,8 @@ package com.alibaba.csp.sentinel.dashboard;
 
 import com.alibaba.csp.sentinel.init.InitExecutor;
 
-import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.builder.SpringApplicationBuilder;
 
 /**
  * Sentinel dashboard application.
@@ -30,7 +30,11 @@ public class SentinelApplication {
 
 	public static void main(String[] args) {
 		triggerSentinelInit();
-		SpringApplication.run(SentinelApplication.class, args);
+		// 配置文件名独立为 sentinel-console（而非 application）：内嵌进 cloudwaer-boot 时，
+		// 依赖 jar 里的 application.properties 会污染 boot 的端口/排除项，改名后用
+		// spring.config.name 显式加载，两种部署方式互不影响。
+		new SpringApplicationBuilder(SentinelApplication.class).properties("spring.config.name=sentinel-console")
+			.run(args);
 	}
 
 	private static void triggerSentinelInit() {

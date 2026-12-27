@@ -16,7 +16,7 @@ import org.springframework.context.annotation.Configuration;
 public class MonolithAdminFeignClientConfig {
 
 	@Bean
-	public feign.Client feignClient() {
+	public Client feignClient() {
 		return new OkHttpClient();
 	}
 
