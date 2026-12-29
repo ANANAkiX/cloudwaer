@@ -51,11 +51,18 @@ public class WorkflowDefController {
 		return Result.success(defService.getDetail(id));
 	}
 
-	@GetMapping("/versions")
+	@GetMapping("/drafts")
 	@PermissionCode("workflow:def:list")
-	@Operation(summary = "流程定义版本列表")
-	public Result<List<WorkflowDefDTO>> versions(@RequestParam String defKey) {
-		return Result.success(defService.listVersions(defKey));
+	@Operation(summary = "流程草稿列表", description = "该 defKey 下全部未发布草稿，按更新时间倒序")
+	public Result<List<WorkflowDefDTO>> drafts(@RequestParam String defKey) {
+		return Result.success(defService.listDrafts(defKey));
+	}
+
+	@GetMapping("/history")
+	@PermissionCode("workflow:def:list")
+	@Operation(summary = "历史版本列表", description = "已发布后下架的版本（已归档 / 已下线）")
+	public Result<List<WorkflowDefDTO>> history(@RequestParam String defKey) {
+		return Result.success(defService.listHistory(defKey));
 	}
 
 	@PostMapping("/save")

@@ -135,7 +135,39 @@ public class WorkflowInstanceServiceImpl implements WorkflowInstanceService {
 		}
 		wrapper.orderByDesc(WfInstance::getCreateTime);
 		IPage<WfInstance> result = instanceMapper.selectPage(page, wrapper);
-		return toPageResult(result);
+		PageResult<WorkflowInstanceDTO> pageResult = toPageResult(result);
+		fillCategory(pageResult.getRecords());
+		return pageResult;
+	}
+
+	/**
+	 * 按 defKey 补齐流程分类：优先取当前已发布定义，其次任意版本（定义已删时留空）
+	 */
+	private void fillCategory(List<WorkflowInstanceDTO> records) {
+		if (records == null || records.isEmpty()) {
+			return;
+		}
+		List<String> defKeys = records.stream()
+			.map(WorkflowInstanceDTO::getDefKey)
+			.filter(k -> k != null && !k.isBlank())
+			.distinct()
+			.toList();
+		if (defKeys.isEmpty()) {
+			return;
+		}
+		Map<String, String> categoryByKey = new HashMap<>();
+		defMapper
+			.selectList(new LambdaQueryWrapper<WfDefinition>().in(WfDefinition::getDefKey, defKeys)
+				.eq(WfDefinition::getDefStatus, 1))
+			.forEach(d -> categoryByKey.putIfAbsent(d.getDefKey(), d.getCategory()));
+		List<String> missing = defKeys.stream().filter(k -> !categoryByKey.containsKey(k)).toList();
+		if (!missing.isEmpty()) {
+			defMapper
+				.selectList(new LambdaQueryWrapper<WfDefinition>().in(WfDefinition::getDefKey, missing)
+					.orderByDesc(WfDefinition::getVersion))
+				.forEach(d -> categoryByKey.putIfAbsent(d.getDefKey(), d.getCategory()));
+		}
+		records.forEach(r -> r.setCategory(categoryByKey.get(r.getDefKey())));
 	}
 
 	@Override

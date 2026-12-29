@@ -1,6 +1,7 @@
 package com.cloudwaer.workflow.serve.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cloudwaer.common.core.dto.PageDTO;
@@ -19,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -51,6 +53,15 @@ public class WorkflowDefServiceImpl implements WorkflowDefService {
 
 	private static final int STATUS_OFFLINE = 3;
 
+	/** 草稿不占版本号，发布时才定版 */
+	private static final int DRAFT_VERSION = 0;
+
+	private static final String SOURCE_NEW = "new";
+
+	private static final String SOURCE_MODIFIED = "modified";
+
+	private static final String SOURCE_HISTORY = "history";
+
 	@Autowired
 	private WorkflowJobSupport jobSupport;
 
@@ -65,14 +76,15 @@ public class WorkflowDefServiceImpl implements WorkflowDefService {
 		}
 
 		if (dto.getId() == null) {
-			// 新建
+			// 新建：草稿不占版本号（规则5），版本号只在发布时产生
 			WfDefinition def = new WfDefinition();
 			BeanUtils.copyProperties(dto, def);
-			def.setVersion(resolveNextVersion(dto.getDefKey()));
+			def.setVersion(DRAFT_VERSION);
 			def.setDefStatus(STATUS_DRAFT);
+			def.setSource(dto.getSource() == null || dto.getSource().isBlank() ? SOURCE_NEW : dto.getSource());
 			def.setDslJson(buildDslJson(dto));
 			defMapper.insert(def);
-			saveNodesAndEdges(def.getId(), def.getDefKey(), def.getVersion(), dto);
+			saveNodesAndEdges(def.getId(), def.getDefKey(), DRAFT_VERSION, dto);
 			return def.getId();
 		}
 
@@ -81,9 +93,11 @@ public class WorkflowDefServiceImpl implements WorkflowDefService {
 		if (def == null) {
 			throw new BusinessException("流程定义不存在");
 		}
-		// 版本不可变：非草稿（已发布/已归档/已下线）一律不许原地改写
-		if (def.getDefStatus() != null && def.getDefStatus() != STATUS_DRAFT) {
-			throw new BusinessException("该版本不可直接修改，请使用「另存为新版本」或「恢复」生成新草稿");
+		// 规则2：已发布 / 已归档 / 已下线的模型不允许原地改写，保存时转存为一条新草稿（来源：新修改）
+		if (def.getDefStatus() == null || def.getDefStatus() != STATUS_DRAFT) {
+			dto.setId(null);
+			dto.setSource(SOURCE_MODIFIED);
+			return saveDef(dto);
 		}
 
 		def.setDefName(dto.getDefName());
@@ -92,7 +106,7 @@ public class WorkflowDefServiceImpl implements WorkflowDefService {
 		def.setDslJson(buildDslJson(dto));
 		def.setFormId(dto.getFormId());
 		def.setFormKey(dto.getFormKey());
-		if (dto.getEndTime() != null && dto.getEndTime().isBefore(java.time.LocalDateTime.now())) {
+		if (dto.getEndTime() != null && dto.getEndTime().isBefore(LocalDateTime.now())) {
 			throw new BusinessException("流程到期时间不能早于当前时间");
 		}
 		def.setEndTime(dto.getEndTime());
@@ -159,16 +173,19 @@ public class WorkflowDefServiceImpl implements WorkflowDefService {
 		IPage<WfDefinition> result = defMapper.selectRepresentatives(page, cat, kw);
 
 		List<WfDefinition> rows = result.getRecords();
-		// 标记「有未发布草稿」的流程（避免草稿被聚合隐藏后不可发现）
+		// 标记「有未发布草稿」的流程（避免草稿被聚合隐藏后不可发现），并统计草稿条数
 		Map<String, WfDefinition> drafts = new HashMap<>();
+		Map<String, Integer> draftCounts = new HashMap<>();
 		if (!rows.isEmpty()) {
 			List<String> keys = rows.stream().map(WfDefinition::getDefKey).distinct().toList();
-			// orderByDesc(version) 后 putIfAbsent：每 key 取最高版本草稿
 			defMapper
 				.selectList(new LambdaQueryWrapper<WfDefinition>().in(WfDefinition::getDefKey, keys)
 					.eq(WfDefinition::getDefStatus, STATUS_DRAFT)
-					.orderByDesc(WfDefinition::getVersion))
-				.forEach(d -> drafts.putIfAbsent(d.getDefKey(), d));
+					.orderByDesc(WfDefinition::getUpdateTime))
+				.forEach(d -> {
+					draftCounts.merge(d.getDefKey(), 1, Integer::sum);
+					drafts.putIfAbsent(d.getDefKey(), d);
+				});
 		}
 
 		List<WorkflowDefDTO> records = rows.stream().map(def -> {
@@ -179,6 +196,7 @@ public class WorkflowDefServiceImpl implements WorkflowDefService {
 				dto.setDraftId(draft.getId());
 				dto.setDraftVersion(draft.getVersion());
 			}
+			dto.setDraftCount(draftCounts.getOrDefault(def.getDefKey(), 0));
 			return dto;
 		}).toList();
 		return new PageResult<>(records, result.getTotal(), result.getCurrent(), result.getSize());
@@ -208,10 +226,21 @@ public class WorkflowDefServiceImpl implements WorkflowDefService {
 	}
 
 	@Override
-	public List<WorkflowDefDTO> listVersions(String defKey) {
-		List<WfDefinition> list = defMapper
-			.selectList(new LambdaQueryWrapper<WfDefinition>().eq(WfDefinition::getDefKey, defKey)
-				.orderByDesc(WfDefinition::getVersion));
+	public List<WorkflowDefDTO> listDrafts(String defKey) {
+		return toDtoList(defMapper.selectList(new LambdaQueryWrapper<WfDefinition>().eq(WfDefinition::getDefKey, defKey)
+			.eq(WfDefinition::getDefStatus, STATUS_DRAFT)
+			.orderByDesc(WfDefinition::getUpdateTime, WfDefinition::getId)));
+	}
+
+	@Override
+	public List<WorkflowDefDTO> listHistory(String defKey) {
+		// 历史 = 已发布后下架的（已归档 / 已下线），不含当前已发布行与未发布草稿
+		return toDtoList(defMapper.selectList(new LambdaQueryWrapper<WfDefinition>().eq(WfDefinition::getDefKey, defKey)
+			.in(WfDefinition::getDefStatus, STATUS_ARCHIVED, STATUS_OFFLINE)
+			.orderByDesc(WfDefinition::getVersion, WfDefinition::getId)));
+	}
+
+	private List<WorkflowDefDTO> toDtoList(List<WfDefinition> list) {
 		return list.stream().map(def -> {
 			WorkflowDefDTO dto = new WorkflowDefDTO();
 			BeanUtils.copyProperties(def, dto);
@@ -226,25 +255,33 @@ public class WorkflowDefServiceImpl implements WorkflowDefService {
 		if (def == null) {
 			throw new BusinessException("流程定义不存在");
 		}
-		// 归档同 Key 其它已发布版本（被归档版本的到期任务同步停用，避免残留空跑）
+		// 规则5：版本号只在发布时产生 —— 已用过版本号的最大值 + 1（草稿占 0，不参与）
+		boolean alreadyPublished = def.getDefStatus() != null && def.getDefStatus() == STATUS_PUBLISHED;
+		int nextVersion = alreadyPublished ? def.getVersion() : resolveNextVersion(def.getDefKey());
+		// 规则4：发布新版本时，旧的已发布行下架并归档进历史（到期任务同步停用，避免残留空跑）
 		List<WfDefinition> archiving = defMapper
 			.selectList(new LambdaQueryWrapper<WfDefinition>().eq(WfDefinition::getDefKey, def.getDefKey())
 				.eq(WfDefinition::getDefStatus, STATUS_PUBLISHED)
 				.ne(WfDefinition::getId, id));
 		defMapper.update(null,
-				new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<WfDefinition>()
-					.set(WfDefinition::getDefStatus, STATUS_ARCHIVED)
+				new LambdaUpdateWrapper<WfDefinition>().set(WfDefinition::getDefStatus, STATUS_ARCHIVED)
 					.eq(WfDefinition::getDefKey, def.getDefKey())
 					.eq(WfDefinition::getDefStatus, STATUS_PUBLISHED)
 					.ne(WfDefinition::getId, id));
 		for (WfDefinition old : archiving) {
 			jobSupport.cancelDefExpire(old.getId());
 		}
-		if (def.getEndTime() != null && def.getEndTime().isBefore(java.time.LocalDateTime.now())) {
+		if (def.getEndTime() != null && def.getEndTime().isBefore(LocalDateTime.now())) {
 			throw new BusinessException("流程到期时间已过，请先修改到期时间再发布");
 		}
 		def.setDefStatus(STATUS_PUBLISHED);
+		def.setVersion(nextVersion);
 		defMapper.updateById(def);
+		// 节点 / 连线的版本号与定义保持一致（供版本维度定位）
+		nodeMapper.update(null,
+				new LambdaUpdateWrapper<WfNode>().set(WfNode::getDefVersion, nextVersion).eq(WfNode::getDefId, id));
+		edgeMapper.update(null,
+				new LambdaUpdateWrapper<WfEdge>().set(WfEdge::getDefVersion, nextVersion).eq(WfEdge::getDefId, id));
 		// 到期自动下线：登记一次性任务（不动已申请实例）
 		if (def.getEndTime() != null) {
 			jobSupport.scheduleDefExpire(def.getId(), def.getEndTime());
@@ -299,8 +336,9 @@ public class WorkflowDefServiceImpl implements WorkflowDefService {
 		if (source == null) {
 			throw new BusinessException("流程定义不存在");
 		}
-		// 以历史版本内容生成新的草稿版本（历史行保持不动）
+		// 规则3：以历史版本内容追加一条新草稿（来源：历史），历史行保持不动
 		source.setId(null);
+		source.setSource(SOURCE_HISTORY);
 		return saveDef(source);
 	}
 

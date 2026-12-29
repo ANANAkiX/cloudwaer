@@ -48,11 +48,17 @@ public class WorkflowDefDTO {
 	@Schema(description = "备注")
 	private String remark;
 
+	@Schema(description = "来源 new新建 / modified已发布模型修改后另存 / history历史版本恢复")
+	private String source;
+
 	@Schema(description = "未发布草稿版本ID（主列表聚合标记）")
 	private Long draftId;
 
 	@Schema(description = "未发布草稿版本号（主列表聚合标记）")
 	private Integer draftVersion;
+
+	@Schema(description = "该流程的草稿条数（主列表聚合标记）")
+	private Integer draftCount;
 
 	@Schema(description = "节点列表")
 	private List<WorkflowNodeDTO> nodes;

@@ -22,7 +22,11 @@ public interface WorkflowDefService {
 	/** 可申请流程（仅已发布，每个 defKey 一行，不含 DSL） */
 	PageResult<WorkflowDefDTO> listStartable(PageDTO pageDTO, String category, String keyword);
 
-	List<WorkflowDefDTO> listVersions(String defKey);
+	/** 该流程的全部草稿（未发布），按更新时间倒序 */
+	List<WorkflowDefDTO> listDrafts(String defKey);
+
+	/** 历史版本：已发布后下架的（已归档 / 已下线），不含当前已发布与未发布草稿 */
+	List<WorkflowDefDTO> listHistory(String defKey);
 
 	boolean publish(Long id);
 

@@ -35,4 +35,7 @@ public class WfDefinition extends BaseEntity {
 
 	private String remark;
 
+	/** 来源：new新建 / modified已发布模型修改后另存 / history历史版本恢复 */
+	private String source;
+
 }

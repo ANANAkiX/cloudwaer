@@ -18,21 +18,21 @@ public interface WfDefinitionMapper extends BaseMapper<WfDefinition> {
 	int countVersion(@Param("defKey") String defKey, @Param("version") Integer version);
 
 	/**
-	 * 主列表聚合查询：每个 defKey 只取一个代表版本 （已发布 > 最新草稿 > 最新已下线；归档不参与）。 注意：裸 SQL
+	 * 主列表聚合查询：每个 defKey 只取一个代表版本（已发布优先；该流程从未发布过时取最新草稿）。 已归档 / 已下线（历史下架）不参与主列表。 注意：裸 SQL
 	 * 需自行过滤逻辑删除（status=1），否则绕过 @TableLogic 注入。
 	 */
 	@Select("""
 			SELECT * FROM wf_definition d
 			WHERE d.status = 1
-			  AND d.def_status <> 2
+			  AND d.def_status IN (0, 1)
 			  AND d.id IN (
 			    SELECT t.id FROM (
 			      SELECT id, ROW_NUMBER() OVER (
 			        PARTITION BY def_key
-			        ORDER BY CASE def_status WHEN 1 THEN 3 WHEN 0 THEN 2 ELSE 1 END DESC, version DESC
+			        ORDER BY CASE def_status WHEN 1 THEN 2 ELSE 1 END DESC, version DESC, update_time DESC
 			      ) AS rn
 			      FROM wf_definition
-			      WHERE status = 1 AND def_status <> 2
+			      WHERE status = 1 AND def_status IN (0, 1)
 			    ) t
 			    WHERE t.rn = 1
 			  )

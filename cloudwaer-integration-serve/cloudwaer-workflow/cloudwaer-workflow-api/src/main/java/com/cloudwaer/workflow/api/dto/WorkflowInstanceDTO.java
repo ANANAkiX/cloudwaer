@@ -31,6 +31,9 @@ public class WorkflowInstanceDTO {
 	@Schema(description = "流程名称")
 	private String defName;
 
+	@Schema(description = "流程分类（取该 defKey 当前已发布定义的 category）")
+	private String category;
+
 	@Schema(description = "业务键")
 	private String businessKey;
 
