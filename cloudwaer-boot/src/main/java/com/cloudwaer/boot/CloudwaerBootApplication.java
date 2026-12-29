@@ -27,14 +27,18 @@ public class CloudwaerBootApplication {
 
 	public static void main(String[] args) {
 		// Sentinel 控制台已内嵌：必须在任何 sentinel-core 触碰（Env 静态初始化 → InitExecutor.doInit）
-		// 之前把心跳地址写进系统属性。否则 SimpleHttpHeartbeatSender 构造时拿到空 dashboard，
-		// 心跳永远静默失败、机器注册不上（SentinelAutoConfiguration 的 @PostConstruct 设置太晚）。
+		// 之前把心跳地址和应用名写进系统属性。否则 SimpleHttpHeartbeatSender 构造时拿到空 dashboard，
+		// 或使用默认主类名作为 app，导致机器注册/规则补推匹配失败（SentinelAutoConfiguration 的
+		// @PostConstruct 设置太晚）。
 		String dashboard = "localhost:" + resolveServerPort(args);
 		if (System.getProperty("csp.sentinel.transport.server") == null) {
 			System.setProperty("csp.sentinel.transport.server", dashboard);
 		}
 		if (System.getProperty("csp.sentinel.dashboard.server") == null) {
 			System.setProperty("csp.sentinel.dashboard.server", dashboard);
+		}
+		if (System.getProperty("csp.sentinel.app.name") == null) {
+			System.setProperty("csp.sentinel.app.name", resolveAppName(args));
 		}
 		SpringApplication.run(CloudwaerBootApplication.class, BootFeatureFlags.rewriteArgs(args));
 	}
@@ -54,6 +58,23 @@ public class CloudwaerBootApplication {
 			}
 		}
 		return "9999";
+	}
+
+	/** 从启动参数取 spring.application.name（缺省 cloudwaer-boot），供 Sentinel 心跳 app 使用 */
+	private static String resolveAppName(String[] args) {
+		for (int i = 0; i < args.length; i++) {
+			String arg = args[i];
+			if (arg == null) {
+				continue;
+			}
+			if (arg.startsWith("--spring.application.name=")) {
+				return arg.substring("--spring.application.name=".length());
+			}
+			if ("--spring.application.name".equals(arg) && i + 1 < args.length) {
+				return args[i + 1];
+			}
+		}
+		return "cloudwaer-boot";
 	}
 
 }

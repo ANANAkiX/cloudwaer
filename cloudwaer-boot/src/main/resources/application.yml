@@ -2,7 +2,7 @@
 # 单体模式启动参数（打包始终包含全部依赖，运行时用参数选择外部依赖是否参与）：
 #   -n 特性   关闭特性；-y 特性   启用特性（可逗号分隔/重复出现，后者生效）
 #   特性：es / mq / job / sentinel / captcha / redis-cache / idempotence
-#   默认：es/mq 关、job/sentinel 开（job 调度中心已内嵌同进程 /job；sentinel 需控制台在跑）
+#   默认：es/mq 关、job/sentinel 开（job 调度中心与 Sentinel 控制台均已内嵌同进程）
 #   例：java -jar cloudwaer-boot.jar               # 默认组合
 #       java -jar cloudwaer-boot.jar -y es         # 启用 Elasticsearch（请求日志双写）
 #       java -jar cloudwaer-boot.jar -y mq         # 启用 RabbitMQ

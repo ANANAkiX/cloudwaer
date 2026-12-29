@@ -165,6 +165,8 @@
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
                     <mainClass>com.alibaba.csp.sentinel.dashboard.SentinelApplication</mainClass>
+                    <!-- 主构件保持普通 jar，供 cloudwaer-boot 嵌入扫描；可执行包另存 -exec.jar -->
+                    <classifier>exec</classifier>
                 </configuration>
                 <executions>
                     <execution>
