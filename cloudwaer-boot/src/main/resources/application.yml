@@ -63,6 +63,12 @@ spring:
           url: jdbc:mysql://localhost:3306/cloudwaer_search?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
           username: root
           password: root
+        # MQ 管理模块（mq_config/mq_message_log 在独立库 cloudwaer_mq；包约定 com.cloudwaer.mq.serve → 键 mq）
+        mq:
+          driver-class-name: com.mysql.cj.jdbc.Driver
+          url: jdbc:mysql://localhost:3306/cloudwaer_mq?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+          username: root
+          password: root
         job:
           driver-class-name: com.mysql.cj.jdbc.Driver
           url: jdbc:mysql://localhost:3306/cloudwaer_job?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
@@ -171,6 +177,12 @@ cloudwaer:
   # 启动参数 -y mq 打开，-n mq 关闭
   mq:
     enabled: false
+    # 消息日志：独立数据源直写 cloudwaer_mq.mq_message_log（发送/消费/执行），失败不影响主链路
+    log:
+      enabled: true
+      jdbc-url: jdbc:mysql://localhost:3306/cloudwaer_mq?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+      username: root
+      password: root
   # 本地文件兜底目录（sys_oss_config.provider=LOCAL 时）
   file:
     local-dir: ./uploads

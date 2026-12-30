@@ -1,0 +1,30 @@
+# 本地默认值（Nacos data-id 存在时被覆盖）：MQ 模块独立库 cloudwaer_mq
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/cloudwaer_mq?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: root
+    password: root
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+mybatis-plus:
+  mapper-locations: classpath*:mapper/**/*.xml
+  type-aliases-package: com.cloudwaer.**.entity
+  configuration:
+    map-underscore-to-camel-case: true
+
+cloudwaer:
+  # 消息日志记录（/mq/publish 等发送流水直写本库 mq_message_log）
+  mq:
+    log:
+      enabled: true
+      jdbc-url: jdbc:mysql://localhost:3306/cloudwaer_mq?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+      username: root
+      password: root
+
+logging:
+  level:
+    org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping: DEBUG

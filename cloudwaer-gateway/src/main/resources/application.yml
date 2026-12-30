@@ -1,0 +1,9 @@
+# 本地默认值（Nacos data-id 存在时被覆盖）：
+# 网关侧消息日志——独立数据源直写 cloudwaer_mq（路由刷新消费、拉取失败上报等流水）
+cloudwaer:
+  mq:
+    log:
+      enabled: true
+      jdbc-url: jdbc:mysql://localhost:3306/cloudwaer_mq?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+      username: root
+      password: root

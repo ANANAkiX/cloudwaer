@@ -1,6 +1,7 @@
 package com.cloudwaer.gateway.config;
 
 import com.cloudwaer.common.core.constant.CommonConstants;
+import com.cloudwaer.common.mq.log.MqLogRecorder;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.annotation.Exchange;
 import org.springframework.amqp.rabbit.annotation.Queue;
@@ -33,6 +34,9 @@ public class GatewayRouteRefreshMqListener implements ApplicationEventPublisherA
 	@Autowired
 	private DynamicRouteDefinitionLocator routeDefinitionLocator;
 
+	@Autowired
+	private MqLogRecorder mqLogRecorder;
+
 	private ApplicationEventPublisher publisher;
 
 	@Override
@@ -45,10 +49,20 @@ public class GatewayRouteRefreshMqListener implements ApplicationEventPublisherA
 					durable = "true"),
 			key = ""))
 	public void onRouteRefresh(String message) {
+		long start = System.currentTimeMillis();
 		log.info("[GatewayRouteMq] 收到路由刷新事件，失效缓存并重载动态路由");
-		// 先失效定位器本地缓存，否则刷新事件落在缓存窗口内会重载旧路由
-		routeDefinitionLocator.invalidateCache();
-		publisher.publishEvent(new RefreshRoutesEvent(this));
+		try {
+			// 先失效定位器本地缓存，否则刷新事件落在缓存窗口内会重载旧路由
+			routeDefinitionLocator.invalidateCache();
+			publisher.publishEvent(new RefreshRoutesEvent(this));
+			mqLogRecorder.recordConsume(CommonConstants.MQ_GATEWAY_ROUTE_REFRESH_EXCHANGE, message, true, null,
+					"gateway-route-refresh", (int) (System.currentTimeMillis() - start));
+		}
+		catch (Exception e) {
+			mqLogRecorder.recordConsume(CommonConstants.MQ_GATEWAY_ROUTE_REFRESH_EXCHANGE, message, false,
+					e.getMessage(), "gateway-route-refresh", (int) (System.currentTimeMillis() - start));
+			throw e;
+		}
 	}
 
 }

@@ -22,7 +22,7 @@ import org.springframework.context.annotation.FilterType;
 @EnableFeignClients(basePackages = { "com.cloudwaer.admin.api.feign", "com.cloudwaer.job.api.feign" })
 @MapperScan(basePackages = { "com.cloudwaer.admin.serve.mapper", "com.cloudwaer.codegen.serve.mapper",
 		"com.cloudwaer.blog.serve.mapper", "com.cloudwaer.wiki.serve.mapper", "com.cloudwaer.workflow.serve.mapper",
-		"com.cloudwaer.search.serve.mapper", "com.cloudwaer.job.serve.dao" })
+		"com.cloudwaer.search.serve.mapper", "com.cloudwaer.job.serve.dao", "com.cloudwaer.mq.serve.mapper" })
 public class CloudwaerBootApplication {
 
 	public static void main(String[] args) {

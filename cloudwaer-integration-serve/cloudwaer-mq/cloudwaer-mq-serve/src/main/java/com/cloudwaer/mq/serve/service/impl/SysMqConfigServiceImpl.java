@@ -1,11 +1,11 @@
-package com.cloudwaer.admin.serve.service.impl;
+package com.cloudwaer.mq.serve.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.cloudwaer.admin.api.dto.SysMqConfigDTO;
-import com.cloudwaer.admin.serve.entity.SysMqConfig;
-import com.cloudwaer.admin.serve.mapper.SysMqConfigMapper;
-import com.cloudwaer.admin.serve.service.SysMqConfigService;
+import com.cloudwaer.mq.api.dto.SysMqConfigDTO;
+import com.cloudwaer.mq.serve.entity.SysMqConfig;
+import com.cloudwaer.mq.serve.mapper.SysMqConfigMapper;
+import com.cloudwaer.mq.serve.service.SysMqConfigService;
 import com.cloudwaer.common.core.exception.BusinessException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;

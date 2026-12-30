@@ -1,6 +1,7 @@
 package com.cloudwaer.gateway.config;
 
 import com.cloudwaer.common.core.constant.CommonConstants;
+import com.cloudwaer.common.mq.log.MqLogRecorder;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.QueueBuilder;
@@ -36,6 +37,9 @@ public class GatewayRoutePullFailureNotifier {
 	@Autowired
 	private RabbitTemplate rabbitTemplate;
 
+	@Autowired
+	private MqLogRecorder mqLogRecorder;
+
 	private final AtomicLong lastPublishTime = new AtomicLong(0);
 
 	/**
@@ -59,11 +63,15 @@ public class GatewayRoutePullFailureNotifier {
 			return;
 		}
 		try {
-			rabbitTemplate.convertAndSend("", CommonConstants.MQ_GATEWAY_ROUTE_PULL_FAILED_QUEUE,
-					"gateway pull routes failed: " + reason);
+			String payload = "gateway pull routes failed: " + reason;
+			rabbitTemplate.convertAndSend("", CommonConstants.MQ_GATEWAY_ROUTE_PULL_FAILED_QUEUE, payload);
+			mqLogRecorder.recordSend(CommonConstants.MQ_GATEWAY_ROUTE_PULL_FAILED_QUEUE, null, payload, true, null,
+					null);
 			log.info("[GatewayRouteMq] 已上报拉取路由失败，等待 admin 广播刷新事件: {}", reason);
 		}
 		catch (Exception e) {
+			mqLogRecorder.recordSend(CommonConstants.MQ_GATEWAY_ROUTE_PULL_FAILED_QUEUE, null,
+					"gateway pull routes failed: " + reason, false, e.getMessage(), null);
 			log.warn("[GatewayRouteMq] 失败上报发布异常: {}", e.getMessage());
 		}
 	}

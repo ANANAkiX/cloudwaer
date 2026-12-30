@@ -1,7 +1,7 @@
-package com.cloudwaer.admin.serve.service;
+package com.cloudwaer.mq.serve.service;
 
-import com.cloudwaer.admin.api.dto.SysMqConfigDTO;
-import com.cloudwaer.admin.serve.entity.SysMqConfig;
+import com.cloudwaer.mq.api.dto.SysMqConfigDTO;
+import com.cloudwaer.mq.serve.entity.SysMqConfig;
 
 import java.util.List;
 

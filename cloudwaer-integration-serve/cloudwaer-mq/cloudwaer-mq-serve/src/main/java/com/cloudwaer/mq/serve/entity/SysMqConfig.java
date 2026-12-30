@@ -1,4 +1,4 @@
-package com.cloudwaer.admin.serve.entity;
+package com.cloudwaer.mq.serve.entity;
 
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.cloudwaer.common.core.entity.BaseEntity;
@@ -12,7 +12,7 @@ import lombok.EqualsAndHashCode;
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
-@TableName("sys_mq_config")
+@TableName("mq_config")
 public class SysMqConfig extends BaseEntity {
 
 	/**

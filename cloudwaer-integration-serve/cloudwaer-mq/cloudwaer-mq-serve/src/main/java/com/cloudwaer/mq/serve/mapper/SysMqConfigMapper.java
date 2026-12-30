@@ -1,7 +1,7 @@
-package com.cloudwaer.admin.serve.mapper;
+package com.cloudwaer.mq.serve.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.cloudwaer.admin.serve.entity.SysMqConfig;
+import com.cloudwaer.mq.serve.entity.SysMqConfig;
 import org.apache.ibatis.annotations.Mapper;
 
 /**

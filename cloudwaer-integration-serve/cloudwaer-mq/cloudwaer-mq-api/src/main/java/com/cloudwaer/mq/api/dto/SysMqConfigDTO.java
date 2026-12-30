@@ -1,4 +1,4 @@
-package com.cloudwaer.admin.api.dto;
+package com.cloudwaer.mq.api.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;

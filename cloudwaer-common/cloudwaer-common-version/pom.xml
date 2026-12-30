@@ -194,6 +194,11 @@
             </dependency>
             <dependency>
                 <groupId>com.cloudwaer</groupId>
+                <artifactId>cloudwaer-mq-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.cloudwaer</groupId>
                 <artifactId>cloudwaer-job-api</artifactId>
                 <version>${project.version}</version>
             </dependency>

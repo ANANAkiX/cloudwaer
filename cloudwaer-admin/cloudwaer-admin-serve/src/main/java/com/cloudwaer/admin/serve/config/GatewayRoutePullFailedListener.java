@@ -1,6 +1,7 @@
 package com.cloudwaer.admin.serve.config;
 
 import com.cloudwaer.common.core.constant.CommonConstants;
+import com.cloudwaer.common.mq.log.MqLogRecorder;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.annotation.Queue;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
@@ -27,11 +28,24 @@ public class GatewayRoutePullFailedListener {
 	@Autowired
 	private GatewayRouteMqNotifier gatewayRouteMqNotifier;
 
+	@Autowired
+	private MqLogRecorder mqLogRecorder;
+
 	@RabbitListener(
 			queuesToDeclare = @Queue(name = CommonConstants.MQ_GATEWAY_ROUTE_PULL_FAILED_QUEUE, durable = "true"))
 	public void onPullFailed(String message) {
+		long start = System.currentTimeMillis();
 		log.warn("[GatewayRouteMq] 收到网关拉路由失败上报（{}），广播刷新事件触发网关重拉", message);
-		gatewayRouteMqNotifier.publishRefresh();
+		try {
+			gatewayRouteMqNotifier.publishRefresh();
+			mqLogRecorder.recordConsume(CommonConstants.MQ_GATEWAY_ROUTE_PULL_FAILED_QUEUE, message, true, null,
+					"admin-pull-failed", (int) (System.currentTimeMillis() - start));
+		}
+		catch (Exception e) {
+			mqLogRecorder.recordConsume(CommonConstants.MQ_GATEWAY_ROUTE_PULL_FAILED_QUEUE, message, false,
+					e.getMessage(), "admin-pull-failed", (int) (System.currentTimeMillis() - start));
+			throw e;
+		}
 	}
 
 }

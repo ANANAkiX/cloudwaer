@@ -1,6 +1,7 @@
 package com.cloudwaer.admin.serve.service;
 
 import com.cloudwaer.admin.api.dto.SendMessageDTO;
+import com.cloudwaer.common.mq.log.MqLogRecorder;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.annotation.Queue;
@@ -17,6 +18,10 @@ import org.springframework.stereotype.Component;
  * Spring AMQP 简单重试（boot yml：3 次）后不再入队，避免毒消息死循环。
  * </p>
  *
+ * <p>
+ * 消费结果同步记入 mq_message_log（consume）；记录失败不影响消费主链路。
+ * </p>
+ *
  * @author cloudwaer
  */
 @Slf4j
@@ -30,12 +35,25 @@ public class NotifyMqListener {
 	@Autowired
 	private ObjectMapper objectMapper;
 
+	@Autowired
+	private MqLogRecorder mqLogRecorder;
+
 	@RabbitListener(queuesToDeclare = @Queue(name = SendMessageDTO.MQ_TOPIC, durable = "true"))
 	public void onNotify(String payload) throws Exception {
+		long start = System.currentTimeMillis();
 		SendMessageDTO dto = objectMapper.readValue(payload, SendMessageDTO.class);
 		log.info("[NotifyMq] 收到站内信消息: title={}, receivers={}", dto.getTitle(),
 				dto.getUserIds() == null ? 0 : dto.getUserIds().size());
-		messageService.send(dto);
+		try {
+			messageService.send(dto);
+			mqLogRecorder.recordConsume(SendMessageDTO.MQ_TOPIC, payload, true, null, "admin-notify",
+					(int) (System.currentTimeMillis() - start));
+		}
+		catch (Exception e) {
+			mqLogRecorder.recordConsume(SendMessageDTO.MQ_TOPIC, payload, false, e.getMessage(), "admin-notify",
+					(int) (System.currentTimeMillis() - start));
+			throw e;
+		}
 	}
 
 }

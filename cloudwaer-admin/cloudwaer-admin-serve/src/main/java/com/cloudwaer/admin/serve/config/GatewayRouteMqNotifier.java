@@ -2,6 +2,7 @@ package com.cloudwaer.admin.serve.config;
 
 import com.cloudwaer.common.core.constant.CommonConstants;
 import com.cloudwaer.common.mq.config.MqProperties;
+import com.cloudwaer.common.mq.log.MqLogRecorder;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.core.FanoutExchange;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
@@ -34,6 +35,9 @@ public class GatewayRouteMqNotifier {
 	@Autowired
 	private RabbitTemplate rabbitTemplate;
 
+	@Autowired
+	private MqLogRecorder mqLogRecorder;
+
 	/**
 	 * durable fanout 交换机（声明幂等；enabled=false 无连接时不会实际声明）
 	 */
@@ -49,11 +53,16 @@ public class GatewayRouteMqNotifier {
 		if (!mqProperties.isEnabled()) {
 			return;
 		}
+		long start = System.currentTimeMillis();
 		try {
 			rabbitTemplate.convertAndSend(CommonConstants.MQ_GATEWAY_ROUTE_REFRESH_EXCHANGE, "", "refresh");
+			mqLogRecorder.recordSend(CommonConstants.MQ_GATEWAY_ROUTE_REFRESH_EXCHANGE, null, "refresh", true, null,
+					(int) (System.currentTimeMillis() - start));
 			log.info("[GatewayRouteMq] 路由刷新事件已发布");
 		}
 		catch (Exception e) {
+			mqLogRecorder.recordSend(CommonConstants.MQ_GATEWAY_ROUTE_REFRESH_EXCHANGE, null, "refresh", false,
+					e.getMessage(), (int) (System.currentTimeMillis() - start));
 			log.warn("[GatewayRouteMq] 路由刷新事件发布失败（本次变更已落库，可手动刷新路由补刷）: {}", e.getMessage());
 		}
 	}

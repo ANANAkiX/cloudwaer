@@ -1,0 +1,9 @@
+# 本地默认值（Nacos data-id 存在时被覆盖）：
+# workflow 独立启动时的消息日志配置——独立数据源直写 cloudwaer_mq，与主库 cloudwaer_workflow 无关
+cloudwaer:
+  mq:
+    log:
+      enabled: true
+      jdbc-url: jdbc:mysql://localhost:3306/cloudwaer_mq?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+      username: root
+      password: root

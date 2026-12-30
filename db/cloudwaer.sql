@@ -239,6 +239,7 @@ INSERT INTO `sys_gateway_route` VALUES (2011458231829864450, 'cloudwaer-flowable
 INSERT INTO `sys_gateway_route` VALUES (2115773090837475330, 'cloudwaer-wiki-serve', 'lb://cloudwaer-wiki-serve', '[{\"name\":\"Path\",\"args\":{\"pattern\":\"/wiki/**\"}}]', NULL, 0, 'cloudwaer-wiki-serve的基础网关转发', '2026-10-29 19:49:49', NULL, '2026-10-29 19:49:49', NULL, 1);
 INSERT INTO `sys_gateway_route` VALUES (2117316762494214145, 'cloudwaer-workflow-serve', 'lb://cloudwaer-workflow-serve', '[{\"name\":\"Path\",\"args\":{\"pattern\":\"/workflow/**\"}}]', NULL, 0, 'cloudwaer-admin-serve 的基础网关转发', '2026-11-03 02:03:49', NULL, '2026-11-03 02:03:49', NULL, 1);
 INSERT INTO `sys_gateway_route` VALUES (2200000000000000010, 'cloudwaer-search-serve', 'lb://cloudwaer-search-serve', '[{\"name\":\"Path\",\"args\":{\"pattern\":\"/search/**\"}}]', NULL, 0, '全局检索服务（保留 /search 前缀)', '2026-11-28 22:48:43', NULL, '2026-12-15 00:17:50', NULL, 1);
+INSERT INTO `sys_gateway_route` VALUES (2026123000000000001, 'cloudwaer-mq-serve', 'lb://cloudwaer-mq-serve', '[{"name":"Path","args":{"pattern":"/mq/**"}}]', NULL, 0, 'MQ 管理服务（连接配置 + Management 代理）；仅 Path 匹配，勿加 StripPrefix', '2026-12-30 22:00:00', NULL, '2026-12-30 22:00:00', NULL, 1);
 
 -- ----------------------------
 -- Table structure for sys_message
@@ -404,31 +405,6 @@ INSERT INTO `sys_message_recipient` VALUES (2132526453440548867, 213252645344054
 INSERT INTO `sys_message_recipient` VALUES (2132526825357873154, 2132526825357873153, 1, 1, '2026-12-15 01:23:29', '2026-12-15 01:23:10', NULL, '2026-12-15 01:23:10', NULL, 1);
 INSERT INTO `sys_message_recipient` VALUES (2132527637777780738, 2132527637777780737, 1, 1, '2026-12-15 01:27:24', '2026-12-15 01:26:24', NULL, '2026-12-15 01:26:24', NULL, 1);
 
--- ----------------------------
--- Table structure for sys_mq_config
--- ----------------------------
-DROP TABLE IF EXISTS `sys_mq_config`;
-CREATE TABLE `sys_mq_config`  (
-  `id` bigint(20) NOT NULL COMMENT '主键ID',
-  `name` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '配置名称',
-  `management_url` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Management API 地址（如 http://localhost:15672）',
-  `username` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '连接账号',
-  `password` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '连接密码（暂存明文）',
-  `description` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '描述',
-  `is_active` tinyint(4) NOT NULL DEFAULT 0 COMMENT '是否激活：1-激活（全局仅一条），0-未激活',
-  `create_time` datetime NOT NULL COMMENT '创建时间',
-  `create_user` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '创建人',
-  `update_time` datetime NOT NULL COMMENT '更新时间',
-  `update_user` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '更新人',
-  `status` int(11) NOT NULL DEFAULT 1 COMMENT '状态：0-删除，1-有效，2-无效',
-  PRIMARY KEY (`id`) USING BTREE,
-  INDEX `idx_is_active`(`is_active` ASC) USING BTREE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = 'MQ 连接配置表' ROW_FORMAT = DYNAMIC;
-
--- ----------------------------
--- Records of sys_mq_config
--- ----------------------------
-INSERT INTO `sys_mq_config` VALUES (2026121400000000020, '本机 RabbitMQ', 'http://localhost:15672', 'guest', 'guest', '本地开发默认 broker', 1, '2026-12-14 20:52:00', 'system', '2026-12-14 20:52:30', NULL, 1);
 
 -- ----------------------------
 -- Table structure for sys_oauth_provider
@@ -618,12 +594,12 @@ INSERT INTO `sys_permission` VALUES (2026121400000000005, 'mq:connection:view', 
 INSERT INTO `sys_permission` VALUES (2026121400000000006, 'mq:publish:view', '发送消息', 2, '/mq/publish', 2026121400000000001, 5, 'Promotion', '向交换机/队列投递消息', '2026-12-14 19:46:55', 'system', '2026-12-14 19:46:55', 'system', 1);
 INSERT INTO `sys_permission` VALUES (2026121400000000007, 'mq:user:view', '用户与 VHost', 2, '/mq/users', 2026121400000000001, 6, 'User', 'RabbitMQ 用户标签与虚拟主机', '2026-12-14 19:46:55', 'system', '2026-12-14 19:46:55', 'system', 1);
 INSERT INTO `sys_permission` VALUES (2026121400000000008, 'mq:config:view', 'MQ 配置', 2, '/mq/config', 2026121400000000001, 7, 'Setting', 'RabbitMQ 连接配置管理（地址/账号/激活）', '2026-12-14 20:51:05', 'system', '2026-12-14 20:51:05', 'system', 1);
-INSERT INTO `sys_permission` VALUES (2026121400000000011, 'admin:mq-config:view', '查看 MQ 配置', 3, '', 2026121400000000008, 1, '', '查询 MQ 配置列表', '2026-12-14 20:51:09', 'system', '2026-12-14 20:51:09', 'system', 1);
-INSERT INTO `sys_permission` VALUES (2026121400000000012, 'admin:mq-config:add', '新增 MQ 配置', 3, '', 2026121400000000008, 2, '', '新增 MQ 连接配置', '2026-12-14 20:51:09', 'system', '2026-12-14 20:51:09', 'system', 1);
-INSERT INTO `sys_permission` VALUES (2026121400000000013, 'admin:mq-config:edit', '修改 MQ 配置', 3, '', 2026121400000000008, 3, '', '更新 MQ 连接配置', '2026-12-14 20:51:09', 'system', '2026-12-14 20:51:09', 'system', 1);
-INSERT INTO `sys_permission` VALUES (2026121400000000014, 'admin:mq-config:delete', '删除 MQ 配置', 3, '', 2026121400000000008, 4, '', '删除 MQ 连接配置', '2026-12-14 20:51:09', 'system', '2026-12-14 20:51:09', 'system', 1);
-INSERT INTO `sys_permission` VALUES (2026121400000000015, 'admin:mq-config:activate', '激活 MQ 配置', 3, '', 2026121400000000008, 5, '', '切换激活的 MQ 配置', '2026-12-14 20:51:09', 'system', '2026-12-14 20:51:09', 'system', 1);
-INSERT INTO `sys_permission` VALUES (2026121400000000016, 'admin:mq-config:test', '测试 MQ 连接', 3, '', 2026121400000000008, 6, '', '测试 Management API 连通', '2026-12-14 20:51:09', 'system', '2026-12-14 20:51:09', 'system', 1);
+INSERT INTO `sys_permission` VALUES (2026123000000000021, 'mq:log:view', '消息日志', 2, '/mq/log', 2026121400000000001, 8, 'Document', '消息发送/消费/执行日志查询', '2026-12-30 22:40:00', 'system', '2026-12-30 22:40:00', 'system', 1);
+INSERT INTO `sys_permission` VALUES (2026121400000000012, 'mq:config:add', '新增 MQ 配置', 3, '', 2026121400000000008, 2, '', '新增 MQ 连接配置', '2026-12-14 20:51:09', 'system', '2026-12-14 20:51:09', 'system', 1);
+INSERT INTO `sys_permission` VALUES (2026121400000000013, 'mq:config:edit', '修改 MQ 配置', 3, '', 2026121400000000008, 3, '', '更新 MQ 连接配置', '2026-12-14 20:51:09', 'system', '2026-12-14 20:51:09', 'system', 1);
+INSERT INTO `sys_permission` VALUES (2026121400000000014, 'mq:config:delete', '删除 MQ 配置', 3, '', 2026121400000000008, 4, '', '删除 MQ 连接配置', '2026-12-14 20:51:09', 'system', '2026-12-14 20:51:09', 'system', 1);
+INSERT INTO `sys_permission` VALUES (2026121400000000015, 'mq:config:activate', '激活 MQ 配置', 3, '', 2026121400000000008, 5, '', '切换激活的 MQ 配置', '2026-12-14 20:51:09', 'system', '2026-12-14 20:51:09', 'system', 1);
+INSERT INTO `sys_permission` VALUES (2026121400000000016, 'mq:config:test', '测试 MQ 连接', 3, '', 2026121400000000008, 6, '', '测试 Management API 连通', '2026-12-14 20:51:09', 'system', '2026-12-14 20:51:09', 'system', 1);
 INSERT INTO `sys_permission` VALUES (2026121600000000001, 'sentinel:view', 'Sentinel 管理', 1, '/sentinel', 0, 110, 'Odometer', '限流熔断管理入口', '2026-12-16 22:43:36', 'admin', '2026-12-16 22:43:36', NULL, 1);
 INSERT INTO `sys_permission` VALUES (2026121600000000010, 'sentinel:machine:view', '机器列表', 2, '/sentinel/machine', 2026121600000000001, 1, NULL, 'Sentinel 应用机器列表页面', '2026-12-16 22:43:36', 'admin', '2026-12-16 22:43:36', NULL, 1);
 INSERT INTO `sys_permission` VALUES (2026121600000000011, 'sentinel:machine:list', '查询机器', 3, NULL, 2026121600000000010, 1, NULL, '查看应用/机器列表', '2026-12-16 22:43:36', 'admin', '2026-12-16 22:43:36', NULL, 1);
@@ -770,7 +746,7 @@ INSERT INTO `sys_role_permission` VALUES (2026121400000000105, 1, 20261214000000
 INSERT INTO `sys_role_permission` VALUES (2026121400000000106, 1, 2026121400000000006, '2026-12-14 19:46:55', 'system', '2026-12-14 19:46:55', 'system', 1);
 INSERT INTO `sys_role_permission` VALUES (2026121400000000107, 1, 2026121400000000007, '2026-12-14 19:46:55', 'system', '2026-12-14 19:46:55', 'system', 1);
 INSERT INTO `sys_role_permission` VALUES (2026121400000000111, 1, 2026121400000000008, '2026-12-14 20:51:13', 'system', '2026-12-14 20:51:13', 'system', 1);
-INSERT INTO `sys_role_permission` VALUES (2026121400000000112, 1, 2026121400000000011, '2026-12-14 20:51:13', 'system', '2026-12-14 20:51:13', 'system', 1);
+INSERT INTO `sys_role_permission` VALUES (2026123000000000121, 1, 2026123000000000021, '2026-12-30 22:40:00', 'system', '2026-12-30 22:40:00', 'system', 1);
 INSERT INTO `sys_role_permission` VALUES (2026121400000000113, 1, 2026121400000000012, '2026-12-14 20:51:13', 'system', '2026-12-14 20:51:13', 'system', 1);
 INSERT INTO `sys_role_permission` VALUES (2026121400000000114, 1, 2026121400000000013, '2026-12-14 20:51:13', 'system', '2026-12-14 20:51:13', 'system', 1);
 INSERT INTO `sys_role_permission` VALUES (2026121400000000115, 1, 2026121400000000014, '2026-12-14 20:51:13', 'system', '2026-12-14 20:51:13', 'system', 1);
@@ -1048,7 +1024,7 @@ INSERT INTO `sys_role_permission` VALUES (2132527802085445647, 2, 20261214000000
 INSERT INTO `sys_role_permission` VALUES (2132527802085445648, 2, 2026121400000000006, '2026-12-15 01:27:03', NULL, '2026-12-15 01:27:03', NULL, 1);
 INSERT INTO `sys_role_permission` VALUES (2132527802085445649, 2, 2026121400000000007, '2026-12-15 01:27:03', NULL, '2026-12-15 01:27:03', NULL, 1);
 INSERT INTO `sys_role_permission` VALUES (2132527802085445650, 2, 2026121400000000008, '2026-12-15 01:27:03', NULL, '2026-12-15 01:27:03', NULL, 1);
-INSERT INTO `sys_role_permission` VALUES (2132527802148360194, 2, 2026121400000000011, '2026-12-15 01:27:03', NULL, '2026-12-15 01:27:03', NULL, 1);
+INSERT INTO `sys_role_permission` VALUES (2132527802148360194, 2, 2026121400000000008, '2026-12-15 01:27:03', NULL, '2026-12-15 01:27:03', NULL, 1);
 INSERT INTO `sys_role_permission` VALUES (2132527802148360195, 2, 2026121400000000012, '2026-12-15 01:27:03', NULL, '2026-12-15 01:27:03', NULL, 1);
 INSERT INTO `sys_role_permission` VALUES (2132527802148360196, 2, 2026121400000000013, '2026-12-15 01:27:03', NULL, '2026-12-15 01:27:03', NULL, 1);
 INSERT INTO `sys_role_permission` VALUES (2132527802148360197, 2, 2026121400000000014, '2026-12-15 01:27:03', NULL, '2026-12-15 01:27:03', NULL, 1);

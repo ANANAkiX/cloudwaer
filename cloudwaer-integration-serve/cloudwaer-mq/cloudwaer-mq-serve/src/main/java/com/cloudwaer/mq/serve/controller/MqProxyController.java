@@ -1,7 +1,8 @@
-package com.cloudwaer.admin.serve.controller;
+package com.cloudwaer.mq.serve.controller;
 
-import com.cloudwaer.admin.serve.entity.SysMqConfig;
-import com.cloudwaer.admin.serve.service.SysMqConfigService;
+import com.cloudwaer.common.mq.log.MqLogRecorder;
+import com.cloudwaer.mq.serve.entity.SysMqConfig;
+import com.cloudwaer.mq.serve.service.SysMqConfigService;
 import com.cloudwaer.common.core.annotation.RequireLogin;
 import com.cloudwaer.common.core.result.Result;
 import com.cloudwaer.common.core.result.ResultCode;
@@ -29,14 +30,14 @@ import java.util.Base64;
 import java.util.Map;
 
 /**
- * MQ 代理控制器：将 /admin/mq/api/** 转发到「激活配置」的 RabbitMQ Management API。 只允许转发 /api/ 开头的路径，Basic
+ * MQ 代理控制器：将 /mq/api/** 转发到「激活配置」的 RabbitMQ Management API。 只允许转发 /api/ 开头的路径，Basic
  * 认证取自激活配置，前端不接触凭证。统一返回 {@link Result} 信封。
  *
  * @author cloudwaer
  */
 @Slf4j
 @RestController
-@RequestMapping("/admin/mq")
+@RequestMapping("/mq")
 @Tag(name = "MQ 代理", description = "按激活配置代理 RabbitMQ Management API")
 public class MqProxyController {
 
@@ -50,6 +51,9 @@ public class MqProxyController {
 
 	@Autowired
 	private ObjectMapper objectMapper;
+
+	@Autowired
+	private MqLogRecorder mqLogRecorder;
 
 	/**
 	 * 代理转发（GET/POST/PUT/DELETE 等，路径须以 /api 开头）
@@ -104,7 +108,14 @@ public class MqProxyController {
 
 		String target = baseOf(config) + "/api/exchanges/" + enc(vhost) + "/" + enc(exchange) + "/publish";
 		byte[] bodyBytes = objectMapper.writeValueAsBytes(publishBody);
-		return send(config, "POST", target, MediaType.APPLICATION_JSON_VALUE, bodyBytes);
+		long start = System.currentTimeMillis();
+		Result<Object> result = send(config, "POST", target, MediaType.APPLICATION_JSON_VALUE, bodyBytes);
+		// 发送流水（mq_message_log）：UI 发布消息记 send 日志
+		boolean ok = result.getCode() == 200;
+		mqLogRecorder.recordSend(exchange.isBlank() ? "(default-exchange)" : exchange, null,
+				String.valueOf(publishBody), ok, ok ? null : result.getMessage(),
+				(int) (System.currentTimeMillis() - start));
+		return result;
 	}
 
 	// ---------- private ----------
